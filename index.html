@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Astra Quad — Tri-Mode Morphing Hexapod-to-Hexacopter Rescue Simulation</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: rgba(13, 18, 28, 0.88);
+    --border: rgba(88, 166, 255, 0.28);
+    --accent: #38bdf8;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --ok: #22c55e;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text); overflow: hidden; user-select: none; }
+  #viewport { position: fixed; inset: 0; }
+
+  /* Top Bar */
+  #topbar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    backdrop-filter: blur(8px); z-index: 20; flex-wrap: wrap; justify-content: center;
+  }
+  .mode-btn {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.3);
+    background: rgba(30,41,59,0.7); color: var(--text); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: 0.15s;
+  }
+  .mode-btn:hover { border-color: var(--accent); color: #fff; }
+  .mode-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; box-shadow: 0 0 12px rgba(56,189,248,0.45); }
+  .mode-btn.fly.active { background: #d97706; border-color: #fbbf24; box-shadow: 0 0 14px rgba(251,191,36,0.5); }
+  .mode-btn.roll.active { background: #059669; border-color: #34d399; box-shadow: 0 0 12px rgba(52,211,153,0.45); }
+  .mode-btn.auto { background: #7c3aed; border-color: #a78bfa; color: #fff; }
+
+  /* Side Panels */
+  .panel {
+    position: fixed; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; backdrop-filter: blur(8px); padding: 10px; z-index: 15;
+    font-size: 11px; overflow-y: auto;
+  }
+  #leftPanel { top: 62px; left: 10px; width: 256px; max-height: calc(100vh - 255px); }
+  #rightPanel { top: 62px; right: 10px; width: 274px; max-height: calc(100vh - 74px); }
+  #lidarBox {
+    position: fixed; left: 10px; bottom: 10px; width: 256px; height: 174px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px; z-index: 15; display: flex; flex-direction: column;
+  }
+
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .section { border-top: 1px solid rgba(148,163,184,0.16); padding-top: 7px; margin-top: 7px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tab { flex: 1; padding: 5px; font-size: 11px; font-weight: 600; background: rgba(30,41,59,0.7); border: 1px solid rgba(148,163,184,0.25); color: var(--muted); border-radius: 5px; cursor: pointer; }
+  .tab.active { background: rgba(56,189,248,0.2); border-color: var(--accent); color: #fff; }
+
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 6px; }
+  .row label { color: var(--muted); white-space: nowrap; }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .val { font-family: monospace; color: #fff; min-width: 44px; text-align: right; }
+
+  .btn-group { display: flex; gap: 4px; margin-bottom: 6px; }
+  .small-btn {
+    flex: 1; padding: 5px 6px; font-size: 11px; background: rgba(30,41,59,0.8);
+    border: 1px solid rgba(148,163,184,0.25); color: var(--text); border-radius: 5px; cursor: pointer;
+  }
+  .small-btn.active { background: #0369a1; border-color: #38bdf8; color: #fff; }
+
+  .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; font-family: monospace; }
+  .ok { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+  .warn { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+  .danger { background: rgba(239,68,68,0.25); color: #f87171; border: 1px solid rgba(239,68,68,0.5); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: 0.55; } }
+
+  .sensor-canvas { width: 100%; border-radius: 6px; border: 1px solid rgba(148,163,184,0.25); background: #04070c; display: block; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .metric-card { background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.18); border-radius: 6px; padding: 5px 7px; }
+  .metric-card .k { font-size: 10px; color: var(--muted); }
+  .metric-card .v { font-size: 12px; font-weight: 700; font-family: monospace; margin-top: 2px; }
+
+  .sensor-doc { background: rgba(15,23,42,0.75); border-left: 2px solid var(--accent); padding: 6px; margin-bottom: 6px; border-radius: 4px; line-height: 1.35; }
+  .sensor-doc b { color: #fff; display: block; margin-bottom: 2px; }
+  #keysHint {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 12px; font-size: 11px; color: var(--muted); z-index: 15;
+  }
+  #keysHint b { color: #fff; }
+  .hidden { display: none !important; }
+
+  /* ── NEW: FPS & Compass HUD ── */
+  #fpsCounter {
+    position: fixed; top: 10px; left: 10px; font-family: monospace; font-size: 11px;
+    color: var(--ok); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 8px; z-index: 20;
+  }
+  #compassHUD {
+    position: fixed; top: 10px; right: 10px; width: 48px; height: 48px;
+    z-index: 20;
+  }
+
+  /* ── NEW: Mission Status Overlay ── */
+  #missionOverlay {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+    background: rgba(124,58,237,0.25); border: 1px solid #a78bfa; border-radius: 8px;
+    padding: 5px 16px; z-index: 20; font-size: 12px; font-weight: 600;
+    color: #e9d5ff; text-align: center; display: none; backdrop-filter: blur(6px);
+  }
+  #missionOverlay.show { display: block; }
+
+  /* ── NEW: Proximity Warning Vignette ── */
+  #proxWarn {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10; opacity: 0;
+    transition: opacity 0.15s;
+    box-shadow: inset 0 0 80px 30px rgba(239,68,68,0.45);
+  }
+
+  /* ── Responsive: hide side panels on small screens ── */
+  @media (max-width: 960px) {
+    #leftPanel, #rightPanel, #lidarBox { display: none; }
+    #keysHint { font-size: 10px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="viewport"></div>
+<div id="proxWarn"></div>
+
+<!-- FPS Counter -->
+<div id="fpsCounter">-- FPS</div>
+
+<!-- Compass -->
+<canvas id="compassHUD" width="48" height="48"></canvas>
+
+<!-- Mission Status -->
+<div id="missionOverlay"><span id="missionText">PHASE 1: Rolling to rubble zone…</span><br><span id="missionTimer" style="font-size:10px;color:#c4b5fd;">00:00</span></div>
+
+<!-- TOP MODE BAR -->
+<div id="topbar">
+  <button class="mode-btn active" id="btnCrawl" onclick="setMode('crawl')">[1] CRAWL (18-DOF IK)</button>
+  <button class="mode-btn roll" id="btnRoll" onclick="setMode('roll')">[2] LOCK &amp; ROLL (6-WHEEL)</button>
+  <button class="mode-btn fly" id="btnFly" onclick="setMode('fly')">[3] TRANSFORM &amp; FLY (HEXACOPTER)</button>
+  <button class="mode-btn auto" id="btnAuto" onclick="toggleAutoMission()">▶ Auto Mission</button>
+  <button class="mode-btn" id="btnEnv" onclick="toggleEnv()">Env: Coal Mine</button>
+</div>
+
+<!-- LEFT CONTROL PANEL -->
+<div class="panel" id="leftPanel">
+  <div class="tabs">
+    <button class="tab active" id="tabCtrlBtn" onclick="switchTab('ctrl')">Controls</button>
+    <button class="tab" id="tabCadBtn" onclick="switchTab('cad')">CAD &amp; Sensor Uses</button>
+  </div>
+
+  <div id="tabCtrl">
+    <h3>Locomotion &amp; Gait <span class="badge ok" id="modeTag">CRAWL</span></h3>
+    <div class="btn-group">
+      <button class="small-btn active" id="gaitTripod" onclick="setGait('tripod')">Tripod</button>
+      <button class="small-btn" id="gaitRipple" onclick="setGait('ripple')">Ripple</button>
+      <button class="small-btn" id="gaitWave" onclick="setGait('wave')">Wave</button>
+    </div>
+    <div class="row"><label>Speed</label><input type="range" id="slSpeed" min="0.4" max="2.2" step="0.1" value="1.1"><span class="val" id="vSpeed">1.1x</span></div>
+    <div class="row"><label>Height</label><input type="range" id="slHeight" min="0.55" max="1.15" step="0.02" value="0.85"><span class="val" id="vHeight">0.85m</span></div>
+
+    <div class="section">
+      <h3>3-Axis Attitude <button class="small-btn" style="flex:0;padding:2px 6px;" onclick="autoLevel()">Level</button></h3>
+      <div class="row"><label>Pitch (X)</label><input type="range" id="slPitch" min="-18" max="18" step="1" value="0"><span class="val" id="vPitch">0°</span></div>
+      <div class="row"><label>Roll (Z)</label><input type="range" id="slRoll" min="-18" max="18" step="1" value="0"><span class="val" id="vRoll">0°</span></div>
+      <div class="row"><label>Yaw (Y)</label><input type="range" id="slYaw" min="-20" max="20" step="1" value="0"><span class="val" id="vYaw">0°</span></div>
+    </div>
+
+    <div class="section">
+      <h3>Flight &amp; Power Telemetry</h3>
+      <div class="grid-4">
+        <div class="metric-card"><div class="k">Altitude</div><div class="v" id="mAlt">0.00 m</div></div>
+        <div class="metric-card"><div class="k">Rotor RPM</div><div class="v" id="mRpm">0</div></div>
+        <div class="metric-card"><div class="k">Thrust Lock</div><div class="v" id="mLock">OPEN</div></div>
+        <div class="metric-card"><div class="k">Wheel RPM</div><div class="v" id="mWheel">0</div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Visual Overlays</h3>
+      <div class="btn-group">
+        <button class="small-btn active" id="ovLidar" onclick="toggleOverlay('lidar')">LiDAR</button>
+        <button class="small-btn active" id="ovDepth" onclick="toggleOverlay('depth')">Depth</button>
+        <button class="small-btn active" id="ovGas" onclick="toggleOverlay('gas')">Gas</button>
+        <button class="small-btn" id="ovDust" onclick="toggleOverlay('dust')">Dust</button>
+      </div>
+      <div class="row"><label>CAD Explode</label><input type="range" id="slExplode" min="0" max="1" step="0.05" value="0"><span class="val" id="vExplode">0%</span></div>
+      <div class="btn-group">
+        <button class="small-btn" id="btnXray" onclick="toggleXray()">X-Ray Shell</button>
+        <button class="small-btn" onclick="resetRobot()">Reset Pos</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tabCad" class="hidden">
+    <h3>Active Sensor Roles</h3>
+    <div class="sensor-doc"><b>360° 2D/3D LiDAR Turret</b>Maps dark coal tunnel walls, timber supports, and rockfall geometry for SLAM navigation.</div>
+    <div class="sensor-doc"><b>RGB-D Depth Sensor</b>Projects a forward frustum to measure floor drop-offs, flooded mine pits, and boulder heights.</div>
+    <div class="sensor-doc"><b>RGB + Ironbow IR Thermal Camera</b>Nose gimbal switches between LED-lit optical vision and thermal imaging to spot human body heat through coal dust and smoke.</div>
+    <div class="sensor-doc"><b>60 GHz mmWave Human Radar</b>Penetrates collapsed coal rubble to detect trapped survivors via micro-Doppler heart rate &amp; breathing signals.</div>
+    <div class="sensor-doc"><b>4× Ultrasonic Proximity Pods</b>Short-range (&lt;1.2 m) collision avoidance on all four sides in narrow caves.</div>
+    <div class="sensor-doc"><b>Multi-Gas Hazard Array</b>Continuously logs explosive Methane (CH₄), toxic CO, H₂S, and O₂ depletion before human rescuers enter.</div>
+  </div>
+</div>
+
+<!-- BOTTOM-LEFT LIDAR SLAM -->
+<div id="lidarBox">
+  <h3>360° LiDAR SLAM Radar <span class="badge ok" id="lidarHits">72 RAYS</span></h3>
+  <canvas id="lidarCanvas" class="sensor-canvas" width="238" height="136"></canvas>
+</div>
+
+<!-- RIGHT LIVE SENSOR TELEMETRY PANEL -->
+<div class="panel" id="rightPanel">
+  <h3>Nose Gimbal Feed
+    <div style="display:flex;gap:4px;">
+      <button class="small-btn active" id="btnRgb" style="padding:2px 6px;" onclick="setCamMode('rgb')">RGB</button>
+      <button class="small-btn" id="btnIr" style="padding:2px 6px;" onclick="setCamMode('ir')">IR Thermal</button>
+    </div>
+  </h3>
+  <canvas id="camCanvas" class="sensor-canvas" width="250" height="132"></canvas>
+
+  <div class="section">
+    <h3>RGB-D Depth Heatmap <span class="badge ok" id="depthMin">MIN -- m</span></h3>
+    <canvas id="depthCanvas" class="sensor-canvas" width="250" height="84"></canvas>
+  </div>
+
+  <div class="section">
+    <h3>60 GHz mmWave Human Radar <span class="badge warn" id="mmStatus">SCANNING</span></h3>
+    <div class="grid-4" style="margin-bottom:5px;">
+      <div class="metric-card"><div class="k">Survivor Dist</div><div class="v" id="mmDist">-- m</div></div>
+      <div class="metric-card"><div class="k">Vitals (HR/RR)</div><div class="v" id="mmVitals">-- / --</div></div>
+    </div>
+    <canvas id="mmwaveCanvas" class="sensor-canvas" width="250" height="54"></canvas>
+  </div>
+
+  <div class="section">
+    <h3>4× Ultrasonic Obstacle Pods</h3>
+    <div class="grid-4">
+      <div class="metric-card"><div class="k">Front</div><div class="v" id="usF">-- m</div></div>
+      <div class="metric-card"><div class="k">Rear</div><div class="v" id="usB">-- m</div></div>
+      <div class="metric-card"><div class="k">Left</div><div class="v" id="usL">-- m</div></div>
+      <div class="metric-card"><div class="k">Right</div><div class="v" id="usR">-- m</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Multi-Gas Mine Array <span class="badge ok" id="gasAlert">SAFE</span></h3>
+    <div class="grid-4">
+      <div class="metric-card"><div class="k">CH₄ (% LEL)</div><div class="v" id="gCh4">0.1%</div></div>
+      <div class="metric-card"><div class="k">CO (ppm)</div><div class="v" id="gCo">2 ppm</div></div>
+      <div class="metric-card"><div class="k">H₂S (ppm)</div><div class="v" id="gH2s">0.0 ppm</div></div>
+      <div class="metric-card"><div class="k">O₂ (%)</div><div class="v" id="gO2">20.9%</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="keysHint">
+  <b>W/A/S/D</b> Move/Strafe · <b>Q/E</b> Turn · <b>Space/Shift</b> Fly Up/Down · <b>1/2/3</b> Switch Mode · <b>Mouse</b> Orbit
+</div>
+
+<!-- ══ FIX: Plain URLs (original had broken markdown link syntax) ══ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ============================================================
+// 1. SCENE, RENDERERS, CAMERA & LIGHTING
+// ============================================================
+const viewport = document.getElementById('viewport');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x090c12);
+scene.fog = new THREE.FogExp2(0x090c12, 0.032);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 120);
+camera.position.set(5.5, 4.2, 6.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+viewport.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 1.0, 0);
+
+// Offscreen RenderTarget for live nose RGB / IR Thermal camera
+const CAM_W = 250, CAM_H = 132;
+const camRT = new THREE.WebGLRenderTarget(CAM_W, CAM_H);
+const camPixels = new Uint8Array(CAM_W * CAM_H * 4);
+const camCtx = document.getElementById('camCanvas').getContext('2d');
+const camImgData = camCtx.createImageData(CAM_W, CAM_H);
+
+// Lighting — enhanced with fill + rim
+const ambientLight = new THREE.AmbientLight(0x88a4c8, 0.55);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0xffe8c8, 0.9);
+dirLight.position.set(6, 14, 8);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+scene.add(dirLight);
+
+// NEW: subtle blue fill from below for underground ambience
+const fillLight = new THREE.HemisphereLight(0x334466, 0x0b0e14, 0.35);
+scene.add(fillLight);
+
+// ============================================================
+// 2. ENVIRONMENT: UNDERGROUND COAL MINE + CAD GRID TOGGLE
+// ============================================================
+const mineGroup = new THREE.Group();
+const labGroup = new THREE.Group();
+const colliders = [];
+
+const matCoalFloor = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.92, metalness: 0.08 });
+const matCoalRock  = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.95, metalness: 0.05 });
+const matTimber    = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.88 });
+const matWater     = new THREE.MeshStandardMaterial({ color: 0x0b4f6c, roughness: 0.15, metalness: 0.65, transparent: true, opacity: 0.82 });
+const matTrack     = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.4, metalness: 0.8 });
+
+// Mine floor
+const floorMain = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 18), matCoalFloor);
+floorMain.position.set(0, -0.2, 0);
+floorMain.receiveShadow = true;
+mineGroup.add(floorMain);
+
+const floorFar = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 12), matCoalFloor);
+floorFar.position.set(0, -0.2, -21);
+floorFar.receiveShadow = true;
+mineGroup.add(floorFar);
+
+// Flooded mine pit
+const pitWater = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 6.2), matWater);
+pitWater.rotation.x = -Math.PI / 2;
+pitWater.position.set(0, -0.12, -12);
+mineGroup.add(pitWater);
+colliders.push(pitWater);
+
+// Mine rails
+for (const rx of [-0.75, 0.75]) {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 16), matTrack);
+  rail.position.set(rx, 0.03, 0.5);
+  mineGroup.add(rail);
+}
+
+// Tunnel walls + ceiling
+const wallL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6, 40), matCoalRock);
+wallL.position.set(-4.8, 2.8, -8);
+mineGroup.add(wallL); colliders.push(wallL);
+
+const wallR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6, 40), matCoalRock);
+wallR.position.set(4.8, 2.8, -8);
+mineGroup.add(wallR); colliders.push(wallR);
+
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(10.5, 6, 1.2), matCoalRock);
+backWall.position.set(0, 2.8, -26.5);
+mineGroup.add(backWall); colliders.push(backWall);
+
+// NEW: mine ceiling for enclosed feel
+const ceiling = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 40), matCoalRock);
+ceiling.position.set(0, 5.5, -8);
+mineGroup.add(ceiling); colliders.push(ceiling);
+
+// Timber support arches + lanterns
+for (let z = 6; z >= -24; z -= 5) {
+  const postL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 5.2, 0.32), matTimber);
+  postL.position.set(-4.0, 2.6, z);
+  const postR = postL.clone(); postR.position.x = 4.0;
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.36, 0.36), matTimber);
+  beam.position.set(0, 5.2, z);
+  mineGroup.add(postL, postR, beam);
+  colliders.push(postL, postR);
+  if (z % 10 === 0) {
+    const bulb = new THREE.PointLight(0xffb454, 0.9, 13);
+    bulb.position.set(0, 4.7, z);
+    mineGroup.add(bulb);
+  }
+}
+
+// Rocky rubble pile
+const rubbleGroup = new THREE.Group();
+const rockCoords = [
+  [-1.6, 0.25, -5.8, 0.65], [-0.4, 0.22, -6.2, 0.55], [0.8, 0.28, -5.9, 0.7],
+  [2.1, 0.45, -6.6, 0.95], [1.4, 0.55, -7.2, 0.85], [-2.2, 0.5, -7.0, 1.0],
+  [0.2, 0.2, -7.1, 0.5], [2.7, 0.38, -5.6, 0.7]
+];
+rockCoords.forEach(([x, y, z, s]) => {
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), matCoalRock);
+  rock.position.set(x, y, z);
+  rock.scale.set(1.2, 0.65, 1.0);
+  rock.rotation.set(x, z, y);
+  rock.castShadow = true; rock.receiveShadow = true;
+  rubbleGroup.add(rock);
+  colliders.push(rock);
+});
+mineGroup.add(rubbleGroup);
+
+// Trapped Miner
+const survivorPos = new THREE.Vector3(1.9, 0.52, -7.9);
+const survivorGroup = new THREE.Group();
+survivorGroup.position.copy(survivorPos);
+const matSuit   = new THREE.MeshStandardMaterial({ color: 0xea580c, emissive: 0x331100, roughness: 0.7 });
+const matSkin   = new THREE.MeshStandardMaterial({ color: 0xfdba74, emissive: 0x441a05, roughness: 0.6 });
+const matHelmet = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+
+const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.65, 10), matSuit);
+torso.rotation.z = 0.25;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), matSkin);
+head.position.set(-0.08, 0.45, 0);
+const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), matHelmet);
+helmet.position.set(-0.08, 0.49, 0);
+survivorGroup.add(torso, head, helmet);
+mineGroup.add(survivorGroup);
+colliders.push(torso, head);
+
+// mmWave beacon
+const mmBeacon = new THREE.Mesh(
+  new THREE.RingGeometry(0.45, 0.55, 24),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthTest: false })
+);
+mmBeacon.position.copy(survivorPos).add(new THREE.Vector3(0, 0.35, 0));
+mineGroup.add(mmBeacon);
+
+// Gas Pockets
+const gasPockets = [
+  { pos: new THREE.Vector3(-1.4, 0.7, -5.2), radius: 3.4, type: 'CH4', color: 0xf59e0b },
+  { pos: new THREE.Vector3(0.5, 0.8, -11.8), radius: 4.2, type: 'CO', color: 0xef4444 }
+];
+const gasOverlayGroup = new THREE.Group();
+gasPockets.forEach(gp => {
+  const cloud = new THREE.Mesh(
+    new THREE.SphereGeometry(gp.radius * 0.45, 16, 12),
+    new THREE.MeshBasicMaterial({ color: gp.color, transparent: true, opacity: 0.16, wireframe: true })
+  );
+  cloud.position.copy(gp.pos);
+  gasOverlayGroup.add(cloud);
+});
+mineGroup.add(gasOverlayGroup);
+
+// ── NEW: Mine Dust Particle System ──
+const DUST_COUNT = 480;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(DUST_COUNT * 3);
+const dustVel = new Float32Array(DUST_COUNT * 3);
+for (let i = 0; i < DUST_COUNT; i++) {
+  dustPos[i*3]   = (Math.random() - 0.5) * 9;
+  dustPos[i*3+1] = Math.random() * 5;
+  dustPos[i*3+2] = Math.random() * -30 + 6;
+  dustVel[i*3]   = (Math.random() - 0.5) * 0.08;
+  dustVel[i*3+1] = -0.01 - Math.random() * 0.03;
+  dustVel[i*3+2] = (Math.random() - 0.5) * 0.06;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.04, transparent: true, opacity: 0.35, depthWrite: false });
+const dustParticles = new THREE.Points(dustGeo, dustMat);
+dustParticles.visible = false; // toggled by Dust overlay button
+mineGroup.add(dustParticles);
+
+scene.add(mineGroup);
+
+// CAD Lab Grid Environment
+const labGrid = new THREE.GridHelper(40, 40, 0x38bdf8, 0x1e293b);
+labGroup.add(labGrid);
+labGroup.visible = false;
+scene.add(labGroup);
+
+// ============================================================
+// 3. BUILD MATTE-BLACK FACETED TRI-MODE MORPHING HEXAPOD ROBOT
+// ============================================================
+const robotRoot = new THREE.Group();
+robotRoot.position.set(0, 0.85, 2.5);
+scene.add(robotRoot);
+
+const bodyPivot = new THREE.Group();
+robotRoot.add(bodyPivot);
+
+const matShell     = new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.65, metalness: 0.25 });
+const matInner     = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.4 });
+const matServo     = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.45, metalness: 0.35 });
+const matSticker   = new THREE.MeshStandardMaterial({ color: 0xd946ef, roughness: 0.35 });
+const matMetal     = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.25, metalness: 0.9 });
+const matWire      = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+const matMotorBell = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.85 });
+const matCopper    = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.8 });
+const matProp      = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.4 });
+const matBlurDisc  = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+const matHardStop  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x000000, roughness: 0.35, metalness: 0.5 });
+const matWheel     = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+const matRim       = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.7 });
+
+// Central Hexagonal Shell
+const topShellGroup = new THREE.Group();
+const hexTop = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.26, 6), matShell);
+hexTop.rotation.y = Math.PI / 6;
+hexTop.position.y = 0.16;
+hexTop.castShadow = true;
+topShellGroup.add(hexTop);
+
+const hexBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.82, 0.18, 6), matShell);
+hexBottom.rotation.y = Math.PI / 6;
+hexBottom.position.y = -0.06;
+bodyPivot.add(hexBottom, topShellGroup);
+
+// Internal electronics
+const internals = new THREE.Group();
+const mcuBoard = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.95), new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 }));
+const lipoPack = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.85), new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 }));
+lipoPack.position.y = -0.08;
+internals.add(mcuBoard, lipoPack);
+bodyPivot.add(internals);
+
+// Rear Whip Antenna
+const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.58, 8), matServo);
+antenna.position.set(0, 0.52, 0.58);
+topShellGroup.add(antenna);
+
+// LiDAR Turret
+const lidarTurret = new THREE.Group();
+lidarTurret.position.set(0, 0.38, -0.05);
+const lidarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.14, 16), matInner);
+const lidarRotor = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.11, 16), new THREE.MeshStandardMaterial({ color: 0x065f46, emissive: 0x10b981, emissiveIntensity: 0.5, roughness: 0.2 }));
+lidarRotor.position.y = 0.12;
+lidarTurret.add(lidarBase, lidarRotor);
+topShellGroup.add(lidarTurret);
+
+// Front Nose Sensor Pod
+const nosePod = new THREE.Group();
+nosePod.position.set(0, 0.16, -0.82);
+const noseBox = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.26), matInner);
+const rgbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, roughness: 0.1 }));
+rgbLens.rotation.x = Math.PI / 2; rgbLens.position.set(-0.12, 0.02, -0.14);
+const irLens = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 14), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, roughness: 0.15 }));
+irLens.rotation.x = Math.PI / 2; irLens.position.set(0.12, 0.02, -0.14);
+const mmWavePatch = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.04), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7 }));
+mmWavePatch.position.set(0, -0.06, -0.14);
+nosePod.add(noseBox, rgbLens, irLens, mmWavePatch);
+
+// Headlight
+const headLight = new THREE.SpotLight(0xe0f2fe, 2.4, 20, Math.PI / 4, 0.45);
+headLight.position.set(0, 0.05, -0.15);
+const headTarget = new THREE.Object3D();
+headTarget.position.set(0, -0.35, -6);
+nosePod.add(headLight, headTarget);
+headLight.target = headTarget;
+bodyPivot.add(nosePod);
+
+// Nose Camera
+const noseCam = new THREE.PerspectiveCamera(62, CAM_W / CAM_H, 0.15, 35);
+noseCam.position.set(0, 0.04, -0.2);
+nosePod.add(noseCam);
+
+// Depth Frustum
+const depthCone = new THREE.Mesh(
+  new THREE.ConeGeometry(1.5, 4.2, 4, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.11, wireframe: true })
+);
+depthCone.rotation.x = -Math.PI / 2;
+depthCone.rotation.y = Math.PI / 4;
+depthCone.position.set(0, -0.12, -2.25);
+nosePod.add(depthCone);
+
+// NEW: Emergency strobe light on body (activates when survivor is locked)
+const emergencyStrobe = new THREE.PointLight(0xef4444, 0, 8);
+emergencyStrobe.position.set(0, 0.42, 0);
+topShellGroup.add(emergencyStrobe);
+
+// LiDAR Rays
+const LIDAR_RAYS = 72;
+const lidarPositions = new Float32Array(LIDAR_RAYS * 6);
+const lidarGeo = new THREE.BufferGeometry();
+lidarGeo.setAttribute('position', new THREE.BufferAttribute(lidarPositions, 3));
+const lidarLines = new THREE.LineSegments(lidarGeo, new THREE.LineBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45 }));
+scene.add(lidarLines);
+
+// ============================================================
+// 4. BUILD 6 ARTICULATED 3-DOF LEGS + MOTORS + FOLDING PROPS + OMNI-WHEELS
+// ============================================================
+const L_COXA = 0.42;
+const L_FEMUR = 0.78;
+const L_TIBIA = 0.96;
+
+const LEG_CONFIG = [
+  { name: 'FR', walkAng:  48, flyAng:   60, tripod: 0, ripple: 0, wave: 0 },
+  { name: 'MR', walkAng:   0, flyAng:    0, tripod: 1, ripple: 1, wave: 1 },
+  { name: 'RR', walkAng: -48, flyAng:  -60, tripod: 0, ripple: 2, wave: 2 },
+  { name: 'FL', walkAng: 132, flyAng:  120, tripod: 1, ripple: 2, wave: 3 },
+  { name: 'ML', walkAng: 180, flyAng:  180, tripod: 0, ripple: 0, wave: 4 },
+  { name: 'RL', walkAng:-132, flyAng: -120, tripod: 1, ripple: 1, wave: 5 }
+];
+
+const legs = [];
+const hardStopMeshes = [];
+
+LEG_CONFIG.forEach((cfg, idx) => {
+  const rad = THREE.MathUtils.degToRad(cfg.walkAng);
+  const mount = new THREE.Group();
+  mount.position.set(Math.cos(rad) * 0.80, 0.02, -Math.sin(rad) * 0.80);
+  mount.rotation.y = rad;
+  bodyPivot.add(mount);
+
+  // Coxa
+  const coxaPivot = new THREE.Group();
+  mount.add(coxaPivot);
+  const coxaBracket = new THREE.Mesh(new THREE.BoxGeometry(L_COXA, 0.24, 0.28), matShell);
+  coxaBracket.position.x = L_COXA * 0.5;
+  const coxaCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 12), matMetal);
+  const coxaServo = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.18), matServo);
+  coxaServo.position.set(L_COXA * 0.45, -0.02, 0);
+  const sticker = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.19), matSticker);
+  sticker.position.set(L_COXA * 0.45, -0.02, 0);
+  coxaPivot.add(coxaBracket, coxaCap, coxaServo, sticker);
+
+  // Hard-Stop Tab
+  const hardStop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.30), matHardStop.clone());
+  hardStop.position.set(L_COXA - 0.02, 0.16, 0);
+  coxaPivot.add(hardStop);
+  hardStopMeshes.push(hardStop);
+
+  // Femur
+  const femurPivot = new THREE.Group();
+  femurPivot.position.x = L_COXA;
+  coxaPivot.add(femurPivot);
+
+  const femurArm = new THREE.Mesh(new THREE.BoxGeometry(L_FEMUR, 0.20, 0.24), matShell);
+  femurArm.position.x = L_FEMUR * 0.5;
+  femurArm.castShadow = true;
+  const femurCap = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.28, 12), matMetal);
+  femurCap.rotation.x = Math.PI / 2;
+
+  const wireCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.05, 0.12, 0.08),
+    new THREE.Vector3(L_FEMUR * 0.45, 0.26, 0.09),
+    new THREE.Vector3(L_FEMUR - 0.08, 0.12, 0.07)
+  ]);
+  const wireMesh = new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 10, 0.018, 6, false), matWire);
+  femurPivot.add(femurArm, femurCap, wireMesh);
+
+  // Dorsal Brushless Motor + Folding Propeller
+  const motorGroup = new THREE.Group();
+  motorGroup.position.set(L_FEMUR * 0.72, 0.18, 0);
+  const motorBell = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.13, 16), matMotorBell);
+  const motorCore = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), matCopper);
+  const motorShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.12, 8), matMetal);
+  motorShaft.position.y = 0.09;
+  motorGroup.add(motorBell, motorCore, motorShaft);
+
+  const propHub = new THREE.Group();
+  propHub.position.y = 0.13;
+  const blades = [];
+  for (let b = 0; b < 3; b++) {
+    const bladePivot = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.015, 0.085), matProp);
+    blade.position.x = 0.27;
+    bladePivot.add(blade);
+    propHub.add(bladePivot);
+    blades.push(bladePivot);
+  }
+  const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), matBlurDisc.clone());
+  blurDisc.rotation.x = -Math.PI / 2;
+  blurDisc.position.y = 0.01;
+  propHub.add(blurDisc);
+  motorGroup.add(propHub);
+  femurPivot.add(motorGroup);
+
+  // Tibia
+  const tibiaPivot = new THREE.Group();
+  tibiaPivot.position.x = L_FEMUR;
+  femurPivot.add(tibiaPivot);
+
+  const tibiaYoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.26), matShell);
+  tibiaYoke.position.x = 0.14;
+  const tibiaShaft = new THREE.Mesh(new THREE.BoxGeometry(L_TIBIA - 0.22, 0.14, 0.13), matShell);
+  tibiaShaft.position.set(L_TIBIA * 0.52, -0.04, 0);
+  tibiaShaft.rotation.z = -0.14;
+  tibiaShaft.castShadow = true;
+  const tibiaCap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.28, 12), matMetal);
+  tibiaCap.rotation.x = Math.PI / 2;
+  tibiaPivot.add(tibiaYoke, tibiaShaft, tibiaCap);
+
+  // Omni-Wheel
+  const wheelHolder = new THREE.Group();
+  wheelHolder.position.set(L_TIBIA, -0.06, 0);
+  const wheelMesh = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.11, 16), matWheel);
+  tire.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 8), matRim);
+  rim.rotation.x = Math.PI / 2;
+  wheelMesh.add(tire, rim);
+  for (let r = 0; r < 6; r++) {
+    const a = (r / 6) * Math.PI * 2;
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 6), matMetal);
+    roller.position.set(Math.cos(a) * 0.125, Math.sin(a) * 0.125, 0);
+    roller.rotation.z = a;
+    wheelMesh.add(roller);
+  }
+  wheelHolder.add(wheelMesh);
+  tibiaPivot.add(wheelHolder);
+
+  legs.push({
+    cfg, mount, coxaPivot, femurPivot, tibiaPivot,
+    propHub, blades, blurDisc, wheelMesh,
+    curYaw: 0, curFemur: 0.45, curTibia: -1.45,
+    spinDir: idx % 2 === 0 ? 1 : -1
+  });
+});
+
+// ============================================================
+// 5. SIMULATION STATE, INPUTS & KINEMATICS
+// ============================================================
+const state = {
+  mode: 'crawl',
+  gait: 'tripod',
+  camMode: 'rgb',
+  env: 'mine',
+  autoMission: false,
+  autoPhase: 0,
+  autoStartTime: 0,
+  xray: false,
+  explode: 0,
+  speed: 1.1,
+  bodyHeight: 0.85,
+  pitch: 0, roll: 0, yaw: 0,
+  altitude: 0,
+  rotorRpm: 0,
+  propUnfold: 0,
+  wheelRpm: 0,
+  phase: 0,
+  overlays: { lidar: true, depth: true, gas: true, dust: false },
+  survivorLocked: false
+};
+
+// FPS tracking
+let fpsFrames = 0, fpsLast = performance.now(), fpsValue = 0;
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Digit1') setMode('crawl');
+  if (e.code === 'Digit2') setMode('roll');
+  if (e.code === 'Digit3') setMode('fly');
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById('btnCrawl').classList.toggle('active', m === 'crawl');
+  document.getElementById('btnRoll').classList.toggle('active', m === 'roll');
+  document.getElementById('btnFly').classList.toggle('active', m === 'fly');
+  const tag = document.getElementById('modeTag');
+  tag.textContent = m === 'crawl' ? 'CRAWL' : m === 'roll' ? 'LOCK & ROLL' : 'HEXACOPTER';
+  tag.className = 'badge ' + (m === 'fly' ? 'warn' : 'ok');
+}
+
+function setGait(g) {
+  state.gait = g;
+  ['Tripod', 'Ripple', 'Wave'].forEach(n =>
+    document.getElementById('gait' + n).classList.toggle('active', g === n.toLowerCase())
+  );
+}
+
+function setCamMode(cm) {
+  state.camMode = cm;
+  document.getElementById('btnRgb').classList.toggle('active', cm === 'rgb');
+  document.getElementById('btnIr').classList.toggle('active', cm === 'ir');
+}
+
+function switchTab(t) {
+  document.getElementById('tabCtrl').classList.toggle('hidden', t !== 'ctrl');
+  document.getElementById('tabCad').classList.toggle('hidden', t !== 'cad');
+  document.getElementById('tabCtrlBtn').classList.toggle('active', t === 'ctrl');
+  document.getElementById('tabCadBtn').classList.toggle('active', t === 'cad');
+}
+
+function toggleEnv() {
+  state.env = state.env === 'mine' ? 'lab' : 'mine';
+  mineGroup.visible = state.env === 'mine';
+  labGroup.visible = state.env === 'lab';
+  scene.fog.density = state.env === 'mine' ? 0.032 : 0.008;
+  document.getElementById('btnEnv').textContent = state.env === 'mine' ? 'Env: Coal Mine' : 'Env: CAD Grid';
+}
+
+function toggleOverlay(key) {
+  state.overlays[key] = !state.overlays[key];
+  const map = { lidar: 'ovLidar', depth: 'ovDepth', gas: 'ovGas', dust: 'ovDust' };
+  document.getElementById(map[key]).classList.toggle('active', state.overlays[key]);
+  lidarLines.visible = state.overlays.lidar;
+  depthCone.visible = state.overlays.depth;
+  gasOverlayGroup.visible = state.overlays.gas;
+  dustParticles.visible = state.overlays.dust;
+}
+
+function toggleXray() {
+  state.xray = !state.xray;
+  document.getElementById('btnXray').classList.toggle('active', state.xray);
+  matShell.transparent = state.xray;
+  matShell.opacity = state.xray ? 0.35 : 1.0;
+}
+
+function autoLevel() {
+  state.pitch = state.roll = state.yaw = 0;
+  ['Pitch', 'Roll', 'Yaw'].forEach(k => {
+    document.getElementById('sl' + k).value = 0;
+    document.getElementById('v' + k).textContent = '0°';
+  });
+}
+
+function resetRobot() {
+  state.autoMission = false;
+  document.getElementById('btnAuto').textContent = '▶ Auto Mission';
+  document.getElementById('missionOverlay').classList.remove('show');
+  robotRoot.position.set(0, state.bodyHeight, 2.5);
+  robotRoot.rotation.set(0, 0, 0);
+  state.altitude = 0;
+  setMode('crawl');
+  autoLevel();
+}
+
+function toggleAutoMission() {
+  state.autoMission = !state.autoMission;
+  state.autoPhase = 0;
+  document.getElementById('btnAuto').textContent = state.autoMission ? '■ Stop Mission' : '▶ Auto Mission';
+  document.getElementById('missionOverlay').classList.toggle('show', state.autoMission);
+  if (state.autoMission) {
+    state.autoStartTime = performance.now();
+    robotRoot.position.set(0, state.bodyHeight, 3.5);
+    robotRoot.rotation.y = 0;
+    state.altitude = 0;
+    setMode('roll');
+  }
+}
+
+// Slider Listeners
+document.getElementById('slSpeed').oninput = e => { state.speed = +e.target.value; document.getElementById('vSpeed').textContent = state.speed.toFixed(1) + 'x'; };
+document.getElementById('slHeight').oninput = e => { state.bodyHeight = +e.target.value; document.getElementById('vHeight').textContent = state.bodyHeight.toFixed(2) + 'm'; };
+document.getElementById('slPitch').oninput = e => { state.pitch = +e.target.value; document.getElementById('vPitch').textContent = state.pitch + '°'; };
+document.getElementById('slRoll').oninput = e => { state.roll = +e.target.value; document.getElementById('vRoll').textContent = state.roll + '°'; };
+document.getElementById('slYaw').oninput = e => { state.yaw = +e.target.value; document.getElementById('vYaw').textContent = state.yaw + '°'; };
+document.getElementById('slExplode').oninput = e => { state.explode = +e.target.value; document.getElementById('vExplode').textContent = Math.round(state.explode * 100) + '%'; };
+
+// Analytical 3-DOF Leg IK
+function solveLegIK(lx, ly, lz) {
+  const maxYaw = THREE.MathUtils.degToRad(15);
+  const yaw = THREE.MathUtils.clamp(Math.atan2(-lz, lx), -maxYaw, maxYaw);
+  const r = Math.max(0.18, Math.hypot(lx, lz) - L_COXA);
+  const d = THREE.MathUtils.clamp(Math.hypot(r, ly), 0.25, L_FEMUR + L_TIBIA - 0.03);
+  const cosAlpha = THREE.MathUtils.clamp((L_FEMUR * L_FEMUR + d * d - L_TIBIA * L_TIBIA) / (2 * L_FEMUR * d), -1, 1);
+  const femur = Math.atan2(ly, r) + Math.acos(cosAlpha);
+  const cosGamma = THREE.MathUtils.clamp((L_FEMUR * L_FEMUR + L_TIBIA * L_TIBIA - d * d) / (2 * L_FEMUR * L_TIBIA), -1, 1);
+  const tibia = -(Math.PI - Math.acos(cosGamma));
+  return { yaw, femur, tibia };
+}
+
+// ============================================================
+// 6. SENSOR RAYCASTING & LIVE CANVAS UPDATES
+// ============================================================
+const raycaster = new THREE.Raycaster();
+const lidarCtx = document.getElementById('lidarCanvas').getContext('2d');
+const depthCtx = document.getElementById('depthCanvas').getContext('2d');
+const mmCtx    = document.getElementById('mmwaveCanvas').getContext('2d');
+const compassCtx = document.getElementById('compassHUD').getContext('2d');
+let sensorTick = 0;
+
+function updateSensors(t) {
+  const worldPos = new THREE.Vector3();
+  robotRoot.getWorldPosition(worldPos);
+  const heading = robotRoot.rotation.y;
+
+  // 1) 360° LiDAR
+  const lidarOrigin = new THREE.Vector3();
+  lidarTurret.getWorldPosition(lidarOrigin);
+  lidarOrigin.y += 0.1;
+
+  lidarCtx.fillStyle = '#040810';
+  lidarCtx.fillRect(0, 0, 238, 136);
+  const cx = 119, cy = 68, scale = 9.2;
+  lidarCtx.strokeStyle = 'rgba(56,189,248,0.18)';
+  [25, 50, 75].forEach(r => { lidarCtx.beginPath(); lidarCtx.arc(cx, cy, r, 0, Math.PI * 2); lidarCtx.stroke(); });
+
+  let hitCount = 0;
+  for (let i = 0; i < LIDAR_RAYS; i++) {
+    const relAng = (i / LIDAR_RAYS) * Math.PI * 2;
+    const worldAng = heading + relAng;
+    const dir = new THREE.Vector3(Math.sin(worldAng), 0, -Math.cos(worldAng));
+    raycaster.set(lidarOrigin, dir);
+    raycaster.far = 11;
+    const hits = state.env === 'mine' ? raycaster.intersectObjects(colliders, false) : [];
+    const dist = hits.length > 0 ? hits[0].distance : 11;
+    if (hits.length > 0) hitCount++;
+
+    const endPt = lidarOrigin.clone().addScaledVector(dir, dist);
+    lidarPositions[i * 6] = lidarOrigin.x;
+    lidarPositions[i * 6 + 1] = lidarOrigin.y;
+    lidarPositions[i * 6 + 2] = lidarOrigin.z;
+    lidarPositions[i * 6 + 3] = endPt.x;
+    lidarPositions[i * 6 + 4] = endPt.y;
+    lidarPositions[i * 6 + 5] = endPt.z;
+
+    if (hits.length > 0) {
+      const px = cx + Math.sin(relAng) * dist * scale;
+      const py = cy - Math.cos(relAng) * dist * scale;
+      lidarCtx.fillStyle = '#4ade80';
+      lidarCtx.fillRect(px - 1.5, py - 1.5, 3, 3);
+    }
+  }
+  lidarGeo.attributes.position.needsUpdate = true;
+  document.getElementById('lidarHits').textContent = hitCount + '/' + LIDAR_RAYS + ' HITS';
+
+  // Survivor blip
+  const relSurv = survivorPos.clone().sub(worldPos);
+  const cosH = Math.cos(-heading), sinH = Math.sin(-heading);
+  const sx = relSurv.x * cosH - relSurv.z * sinH;
+  const sz = relSurv.x * sinH + relSurv.z * cosH;
+  if (Math.hypot(sx, sz) < 11) {
+    lidarCtx.fillStyle = '#ef4444';
+    lidarCtx.beginPath(); lidarCtx.arc(cx + sx * scale, cy + sz * scale, 4, 0, Math.PI * 2); lidarCtx.fill();
+  }
+  lidarCtx.fillStyle = '#38bdf8';
+  lidarCtx.beginPath(); lidarCtx.moveTo(cx, cy - 6); lidarCtx.lineTo(cx - 4, cy + 4); lidarCtx.lineTo(cx + 4, cy + 4); lidarCtx.closePath(); lidarCtx.fill();
+
+  // 2) 4× Ultrasonic Pods
+  let minUsDist = 4.0;
+  const usDirs = [
+    { id: 'usF', d: new THREE.Vector3(-Math.sin(heading), 0, -Math.cos(heading)) },
+    { id: 'usB', d: new THREE.Vector3( Math.sin(heading), 0,  Math.cos(heading)) },
+    { id: 'usL', d: new THREE.Vector3(-Math.cos(heading), 0,  Math.sin(heading)) },
+    { id: 'usR', d: new THREE.Vector3( Math.cos(heading), 0, -Math.sin(heading)) }
+  ];
+  usDirs.forEach(u => {
+    raycaster.set(worldPos, u.d);
+    raycaster.far = 4.0;
+    const h = state.env === 'mine' ? raycaster.intersectObjects(colliders, false) : [];
+    const dist = h.length ? h[0].distance : 4.0;
+    if (dist < minUsDist) minUsDist = dist;
+    const el = document.getElementById(u.id);
+    el.textContent = dist >= 3.99 ? '>4.0 m' : dist.toFixed(2) + ' m';
+    el.style.color = dist < 1.2 ? '#f87171' : dist < 2.2 ? '#fbbf24' : '#4ade80';
+  });
+
+  // NEW: Proximity warning vignette
+  const proxWarn = document.getElementById('proxWarn');
+  proxWarn.style.opacity = minUsDist < 1.5 ? String(THREE.MathUtils.clamp((1.5 - minUsDist) / 1.0, 0, 0.7)) : '0';
+
+  // 3) RGB-D Depth Map
+  const cols = 20, rows = 10, cw = 250 / cols, ch = 84 / rows;
+  let minDepth = 9.0;
+  const nosePos = new THREE.Vector3();
+  noseCam.getWorldPosition(nosePos);
+  const noseQuat = new THREE.Quaternion();
+  noseCam.getWorldQuaternion(noseQuat);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const nx = (c / (cols - 1) - 0.5) * 1.1;
+      const ny = -(r / (rows - 1) - 0.5) * 0.65;
+      const dVec = new THREE.Vector3(nx, ny, -1).normalize().applyQuaternion(noseQuat);
+      raycaster.set(nosePos, dVec);
+      raycaster.far = 9.0;
+      const h = state.env === 'mine' ? raycaster.intersectObjects(colliders, false) : [];
+      const dist = h.length ? h[0].distance : 9.0;
+      if (dist < minDepth) minDepth = dist;
+      const norm = THREE.MathUtils.clamp(1 - dist / 9.0, 0, 1);
+      const hue = (1 - norm) * 240;
+      depthCtx.fillStyle = `hsl(${hue}, 90%, ${20 + norm * 42}%)`;
+      depthCtx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+    }
+  }
+  const dBadge = document.getElementById('depthMin');
+  dBadge.textContent = 'MIN ' + minDepth.toFixed(1) + 'm';
+  dBadge.className = 'badge ' + (minDepth < 1.5 ? 'danger' : 'ok');
+
+  // 4) mmWave Through-Rubble Human Radar
+  const distSurv = worldPos.distanceTo(survivorPos);
+  const fwd = new THREE.Vector3(-Math.sin(heading), 0, -Math.cos(heading));
+  const toSurv = survivorPos.clone().sub(worldPos).normalize();
+  const inCone = fwd.dot(toSurv) > 0.35 && distSurv < 11.5 && state.env === 'mine';
+  const mmBadge = document.getElementById('mmStatus');
+  mmBeacon.visible = inCone;
+  state.survivorLocked = inCone;
+  if (inCone) {
+    mmBeacon.lookAt(camera.position);
+    const pulse = 1 + Math.sin(t * 6) * 0.18;
+    mmBeacon.scale.set(pulse, pulse, 1);
+    mmBadge.textContent = 'HUMAN LOCKED';
+    mmBadge.className = 'badge danger';
+    document.getElementById('mmDist').textContent = distSurv.toFixed(2) + ' m';
+    // NEW: randomized vitals within realistic range
+    const hr = 72 + Math.round(Math.sin(t * 0.7) * 8);
+    const rr = 14 + Math.round(Math.sin(t * 0.3) * 3);
+    document.getElementById('mmVitals').textContent = hr + ' BPM / ' + rr + ' RPM';
+  } else {
+    mmBadge.textContent = 'SCANNING';
+    mmBadge.className = 'badge warn';
+    document.getElementById('mmDist').textContent = '-- m';
+    document.getElementById('mmVitals').textContent = '-- / --';
+  }
+
+  // mmWave ECG waveform
+  mmCtx.fillStyle = '#040810';
+  mmCtx.fillRect(0, 0, 250, 54);
+  mmCtx.strokeStyle = inCone ? '#f43f5e' : '#334155';
+  mmCtx.lineWidth = 1.6;
+  mmCtx.beginPath();
+  for (let x = 0; x < 250; x++) {
+    const ph = (x * 0.08 + t * 5.2) % (Math.PI * 2);
+    const hb = inCone ? (Math.exp(-Math.pow((ph - 1.5) * 5, 2)) * 18 - Math.exp(-Math.pow((ph - 1.8) * 7, 2)) * 8) : 0;
+    const br = inCone ? Math.sin(x * 0.04 + t * 1.8) * 5 : (Math.random() - 0.5) * 1.5;
+    const y = 29 - hb - br;
+    if (x === 0) mmCtx.moveTo(x, y); else mmCtx.lineTo(x, y);
+  }
+  mmCtx.stroke();
+
+  // 5) Multi-Gas Sensors
+  const dCh4 = worldPos.distanceTo(gasPockets[0].pos);
+  const dCo  = worldPos.distanceTo(gasPockets[1].pos);
+  const ch4 = state.env === 'mine' ? 0.1 + 4.3 * Math.exp(-(dCh4 * dCh4) / 7.0) : 0.0;
+  const co  = state.env === 'mine' ? 2 + 88 * Math.exp(-(dCo * dCo) / 9.0) : 0;
+  const h2s = state.env === 'mine' ? 0.1 + 11.5 * Math.exp(-(dCo * dCo) / 10.0) : 0;
+  const o2  = Math.max(17.8, 20.9 - ch4 * 0.42 - co * 0.014);
+
+  document.getElementById('gCh4').textContent = ch4.toFixed(1) + '%';
+  document.getElementById('gCo').textContent  = Math.round(co) + ' ppm';
+  document.getElementById('gH2s').textContent = h2s.toFixed(1) + ' ppm';
+  document.getElementById('gO2').textContent  = o2.toFixed(1) + '%';
+
+  const gasBadge = document.getElementById('gasAlert');
+  if (ch4 > 1.8 || co > 35) {
+    gasBadge.textContent = ch4 > 1.8 ? 'CH₄ HAZARD' : 'CO TOXIC';
+    gasBadge.className = 'badge danger';
+  } else {
+    gasBadge.textContent = 'SAFE';
+    gasBadge.className = 'badge ok';
+  }
+
+  // ── NEW: Compass HUD ──
+  compassCtx.clearRect(0, 0, 48, 48);
+  compassCtx.save();
+  compassCtx.translate(24, 24);
+  compassCtx.rotate(-heading);
+  // Ring
+  compassCtx.strokeStyle = 'rgba(56,189,248,0.4)';
+  compassCtx.lineWidth = 1.5;
+  compassCtx.beginPath(); compassCtx.arc(0, 0, 20, 0, Math.PI * 2); compassCtx.stroke();
+  // Cardinal directions
+  compassCtx.font = '8px monospace';
+  compassCtx.textAlign = 'center'; compassCtx.textBaseline = 'middle';
+  compassCtx.fillStyle = '#ef4444'; compassCtx.fillText('N', 0, -15);
+  compassCtx.fillStyle = '#94a3b8';
+  compassCtx.fillText('S', 0, 15); compassCtx.fillText('E', 15, 0); compassCtx.fillText('W', -15, 0);
+  compassCtx.restore();
+  // Fixed robot arrow
+  compassCtx.fillStyle = '#38bdf8';
+  compassCtx.beginPath(); compassCtx.moveTo(24, 7); compassCtx.lineTo(21, 17); compassCtx.lineTo(27, 17); compassCtx.closePath(); compassCtx.fill();
+}
+
+// Live Nose RGB / Ironbow IR Thermal Render Pass
+function renderNoseCamera() {
+  const prevVis = lidarLines.visible;
+  const prevCone = depthCone.visible;
+  lidarLines.visible = false;
+  depthCone.visible = false;
+
+  if (state.camMode === 'ir') {
+    matSuit.emissive.setHex(0xff9900);
+    matSuit.emissiveIntensity = 2.4;
+    matSkin.emissive.setHex(0xffffff);
+    matSkin.emissiveIntensity = 3.0;
+  }
+
+  renderer.setRenderTarget(camRT);
+  renderer.render(scene, noseCam);
+  renderer.readRenderTargetPixels(camRT, 0, 0, CAM_W, CAM_H, camPixels);
+  renderer.setRenderTarget(null);
+
+  if (state.camMode === 'ir') {
+    matSuit.emissive.setHex(0x331100); matSuit.emissiveIntensity = 1.0;
+    matSkin.emissive.setHex(0x441a05); matSkin.emissiveIntensity = 1.0;
+  }
+  lidarLines.visible = prevVis;
+  depthCone.visible = prevCone;
+
+  const out = camImgData.data;
+  for (let y = 0; y < CAM_H; y++) {
+    const srcY = CAM_H - 1 - y;
+    for (let x = 0; x < CAM_W; x++) {
+      const si = (srcY * CAM_W + x) * 4;
+      const di = (y * CAM_W + x) * 4;
+      let r = camPixels[si], g = camPixels[si + 1], b = camPixels[si + 2];
+      if (state.camMode === 'ir') {
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        if (lum < 0.35) {
+          r = lum * 2.1 * 120; g = 10; b = 60 + lum * 2.8 * 165;
+        } else if (lum < 0.7) {
+          const k = (lum - 0.35) / 0.35;
+          r = 120 + k * 135; g = 10 + k * 150; b = 220 * (1 - k);
+        } else {
+          const k = (lum - 0.7) / 0.3;
+          r = 255; g = 160 + k * 95; b = k * 245;
+        }
+      }
+      out[di] = r; out[di + 1] = g; out[di + 2] = b; out[di + 3] = 255;
+    }
+  }
+  camCtx.putImageData(camImgData, 0, 0);
+  camCtx.strokeStyle = state.camMode === 'ir' ? 'rgba(255,255,0,0.65)' : 'rgba(56,189,248,0.65)';
+  camCtx.strokeRect(CAM_W / 2 - 14, CAM_H / 2 - 10, 28, 20);
+  // NEW: Timestamp watermark on camera feed
+  camCtx.fillStyle = 'rgba(255,255,255,0.45)';
+  camCtx.font = '9px monospace';
+  camCtx.fillText(new Date().toISOString().slice(11, 19), 4, CAM_H - 5);
+  camCtx.fillText(state.camMode === 'ir' ? 'THERMAL' : 'RGB', CAM_W - 38, CAM_H - 5);
+}
+
+// ============================================================
+// 7. MAIN ANIMATION LOOP
+// ============================================================
+const clock = new THREE.Clock();
+
+// Auto-mission phase descriptions
+const AUTO_PHASES = [
+  'PHASE 1 — Rolling to rubble zone (Lock & Roll)',
+  'PHASE 2 — Crawling over rocky debris (18-DOF IK)',
+  'PHASE 3 — Liftoff over flooded pit (Hexacopter)',
+  'PHASE 4 — Landing & securing survivor area',
+  'MISSION COMPLETE ✓ Survivor located'
+];
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // FPS counter (update twice per second)
+  fpsFrames++;
+  const now = performance.now();
+  if (now - fpsLast >= 500) {
+    fpsValue = Math.round(fpsFrames / ((now - fpsLast) / 1000));
+    fpsFrames = 0; fpsLast = now;
+    const fpsEl = document.getElementById('fpsCounter');
+    fpsEl.textContent = fpsValue + ' FPS';
+    fpsEl.style.color = fpsValue >= 50 ? '#4ade80' : fpsValue >= 30 ? '#fbbf24' : '#f87171';
+  }
+
+  // User or Auto-Mission locomotion
+  let fwdCmd = 0, strafeCmd = 0, turnCmd = 0, altCmd = 0;
+  if (state.autoMission) {
+    const z = robotRoot.position.z;
+    let phase = 0;
+    if (z > -4.0) { setMode('roll'); fwdCmd = 1; phase = 0; }
+    else if (z > -8.6) { setMode('crawl'); fwdCmd = 0.85; phase = 1; }
+    else if (z > -16.8) {
+      setMode('fly');
+      phase = 2;
+      if (state.altitude < 1.65) altCmd = 1;
+      else fwdCmd = 1;
+    } else {
+      phase = 3;
+      if (state.altitude > 0.05) altCmd = -1;
+      else {
+        setMode('crawl');
+        state.autoMission = false;
+        document.getElementById('btnAuto').textContent = '▶ Auto Mission';
+        phase = 4;
+        setTimeout(() => document.getElementById('missionOverlay').classList.remove('show'), 4000);
+      }
+    }
+    // Update mission overlay
+    document.getElementById('missionText').textContent = AUTO_PHASES[phase];
+    const elapsed = ((performance.now() - state.autoStartTime) / 1000) | 0;
+    const mm = String((elapsed / 60) | 0).padStart(2, '0');
+    const ss = String(elapsed % 60).padStart(2, '0');
+    document.getElementById('missionTimer').textContent = 'T+ ' + mm + ':' + ss;
+  } else {
+    if (keys['KeyW'] || keys['ArrowUp']) fwdCmd += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) fwdCmd -= 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) strafeCmd -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) strafeCmd += 1;
+    if (keys['KeyQ']) turnCmd += 1;
+    if (keys['KeyE']) turnCmd -= 1;
+    if (keys['Space']) altCmd += 1;
+    if (keys['ShiftLeft'] || keys['ShiftRight']) altCmd -= 1;
+  }
+
+  const moveSpeed = state.mode === 'fly' ? 4.2 : state.mode === 'roll' ? 3.2 : 1.7;
+  const heading = robotRoot.rotation.y;
+  robotRoot.rotation.y += turnCmd * 1.45 * dt;
+
+  const moveX = (-Math.sin(heading) * fwdCmd + Math.cos(heading) * strafeCmd) * moveSpeed * state.speed * dt;
+  const moveZ = (-Math.cos(heading) * fwdCmd - Math.sin(heading) * strafeCmd) * moveSpeed * state.speed * dt;
+  robotRoot.position.x = THREE.MathUtils.clamp(robotRoot.position.x + moveX, -3.1, 3.1);
+  robotRoot.position.z = THREE.MathUtils.clamp(robotRoot.position.z + moveZ, -24.5, 7.2);
+
+  // Flight altitude & rotor spool
+  if (state.mode === 'fly') {
+    state.rotorRpm = THREE.MathUtils.lerp(state.rotorRpm, 9800, dt * 3.5);
+    state.propUnfold = THREE.MathUtils.lerp(state.propUnfold, 1.0, dt * 4.5);
+    if (state.altitude < 0.7 && altCmd === 0) altCmd = 0.6;
+    state.altitude = THREE.MathUtils.clamp(state.altitude + altCmd * 2.2 * dt, 0.0, 3.4);
+  } else {
+    state.rotorRpm = THREE.MathUtils.lerp(state.rotorRpm, 0, dt * 4.0);
+    state.propUnfold = THREE.MathUtils.lerp(state.propUnfold, 0.0, dt * 4.0);
+    state.altitude = THREE.MathUtils.lerp(state.altitude, 0.0, dt * 4.0);
+  }
+
+  // NEW: subtle random drift in hover for realism
+  const hoverBob = state.mode === 'fly' && state.altitude > 0.2
+    ? Math.sin(t * 3.4) * 0.06 + Math.sin(t * 7.1) * 0.02
+    : 0;
+  const hoverDriftX = state.mode === 'fly' && state.altitude > 0.2
+    ? Math.sin(t * 1.7) * 0.015
+    : 0;
+  const targetY = (state.mode === 'roll' ? 0.68 : state.bodyHeight) + state.altitude + hoverBob;
+  robotRoot.position.y = THREE.MathUtils.lerp(robotRoot.position.y, targetY, dt * 7);
+  if (state.mode === 'fly' && fwdCmd === 0 && strafeCmd === 0) {
+    robotRoot.position.x += hoverDriftX * dt;
+  }
+
+  // 3-Axis Attitude
+  const dynPitch = state.mode === 'fly' ? -fwdCmd * 0.16 : 0;
+  const dynRoll  = state.mode === 'fly' ? -strafeCmd * 0.16 : 0;
+  bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, THREE.MathUtils.degToRad(state.pitch) + dynPitch, dt * 6);
+  bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, THREE.MathUtils.degToRad(state.roll) + dynRoll, dt * 6);
+  bodyPivot.rotation.y = THREE.MathUtils.lerp(bodyPivot.rotation.y, THREE.MathUtils.degToRad(state.yaw), dt * 6);
+
+  // CAD Explode
+  topShellGroup.position.y = THREE.MathUtils.lerp(topShellGroup.position.y, state.explode * 0.75, dt * 8);
+  lidarTurret.position.y = 0.38 + state.explode * 0.45;
+  lidarRotor.rotation.y += dt * 11;
+
+  // Hard-stop glow
+  const lockEngaged = state.mode === 'fly';
+  hardStopMeshes.forEach(m => {
+    m.material.emissive.setHex(lockEngaged ? 0xf59e0b : 0x000000);
+    m.material.emissiveIntensity = lockEngaged ? 0.9 : 0;
+  });
+
+  // NEW: Emergency strobe when survivor locked
+  emergencyStrobe.intensity = state.survivorLocked ? (Math.sin(t * 12) > 0.3 ? 2.5 : 0) : 0;
+
+  // ── NEW: Animate dust particles ──
+  if (dustParticles.visible) {
+    const dArr = dustGeo.attributes.position.array;
+    for (let i = 0; i < DUST_COUNT; i++) {
+      dArr[i*3]   += dustVel[i*3]   * dt * 12;
+      dArr[i*3+1] += dustVel[i*3+1] * dt * 12;
+      dArr[i*3+2] += dustVel[i*3+2] * dt * 12;
+      if (dArr[i*3+1] < -0.3) {
+        dArr[i*3+1] = 4.5 + Math.random();
+        dArr[i*3]   = (Math.random() - 0.5) * 9;
+        dArr[i*3+2] = Math.random() * -30 + 6;
+      }
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+  }
+
+  // Leg kinematics
+  const moving = Math.hypot(fwdCmd, strafeCmd, turnCmd) > 0.05;
+  if (state.mode === 'crawl' && moving) state.phase += dt * 5.2 * state.speed;
+  const wheelSpinVel = state.mode === 'roll' ? (Math.hypot(fwdCmd, strafeCmd) + Math.abs(turnCmd) * 0.6) * state.speed : 0;
+  state.wheelRpm = Math.round(wheelSpinVel * 240);
+
+  legs.forEach((leg, i) => {
+    let targetYaw = 0, targetFemur = 0.4, targetTibia = -1.45;
+
+    if (state.mode === 'fly') {
+      targetYaw = THREE.MathUtils.degToRad(leg.cfg.flyAng - leg.cfg.walkAng);
+      targetFemur = 0.0;
+      targetTibia = -1.52;
+    } else if (state.mode === 'roll') {
+      targetYaw = 0;
+      targetFemur = 0.16;
+      targetTibia = -1.73;
+      const dirSign = (fwdCmd || strafeCmd || turnCmd) >= 0 ? 1 : -1;
+      leg.wheelMesh.rotation.z -= wheelSpinVel * dirSign * dt * 14;
+    } else {
+      const baseR = 1.25;
+      let offsetTan = 0, offsetRad = 0, lift = 0;
+      if (moving) {
+        const groups = state.gait === 'tripod' ? 2 : state.gait === 'ripple' ? 3 : 6;
+        const gIdx = state.gait === 'tripod' ? leg.cfg.tripod : state.gait === 'ripple' ? leg.cfg.ripple : leg.cfg.wave;
+        const p = (state.phase + (gIdx / groups) * Math.PI * 2) % (Math.PI * 2);
+        const swing = p < Math.PI;
+        const u = swing ? p / Math.PI : (p - Math.PI) / Math.PI;
+        const stride = swing ? (u - 0.5) * 0.42 : (0.5 - u) * 0.42;
+        lift = swing ? Math.sin(u * Math.PI) * 0.28 : 0;
+
+        const rad = THREE.MathUtils.degToRad(leg.cfg.walkAng);
+        const rx = Math.cos(rad), rz = -Math.sin(rad);
+        const tx = -Math.sin(rad), tz = -Math.cos(rad);
+        const vx = strafeCmd, vz = -fwdCmd;
+        offsetRad = (vx * rx + vz * rz) * stride;
+        offsetTan = (vx * tx + vz * tz) * stride + turnCmd * stride * 0.7;
+      }
+      const ik = solveLegIK(baseR + offsetRad, -state.bodyHeight + lift, offsetTan);
+      targetYaw = ik.yaw; targetFemur = ik.femur; targetTibia = ik.tibia;
+    }
+
+    leg.curYaw   = THREE.MathUtils.lerp(leg.curYaw,   targetYaw,   dt * 10);
+    leg.curFemur = THREE.MathUtils.lerp(leg.curFemur, targetFemur, dt * 10);
+    leg.curTibia = THREE.MathUtils.lerp(leg.curTibia, targetTibia, dt * 10);
+
+    leg.coxaPivot.rotation.y  = leg.curYaw;
+    leg.femurPivot.rotation.z = leg.curFemur;
+    leg.tibiaPivot.rotation.z = leg.curTibia;
+
+    // Propeller folding & spin
+    leg.blades.forEach((bPivot, b) => {
+      const unfoldedAngle = (b / 3) * Math.PI * 2;
+      bPivot.rotation.y = THREE.MathUtils.lerp(0, unfoldedAngle, state.propUnfold);
+    });
+    leg.propHub.rotation.y += leg.spinDir * (state.rotorRpm / 220) * dt;
+    leg.blurDisc.material.opacity = THREE.MathUtils.clamp((state.rotorRpm - 2500) / 14000, 0, 0.38);
+  });
+
+  // Update Telemetry Labels
+  document.getElementById('mAlt').textContent   = state.altitude.toFixed(2) + ' m';
+  document.getElementById('mRpm').textContent    = Math.round(state.rotorRpm);
+  document.getElementById('mLock').textContent   = lockEngaged ? 'LOCKED 0°' : 'OPEN';
+  document.getElementById('mLock').style.color   = lockEngaged ? '#fbbf24' : '#94a3b8';
+  document.getElementById('mWheel').textContent  = state.wheelRpm;
+
+  // Throttle sensors to ~20 Hz
+  sensorTick++;
+  if (sensorTick % 3 === 0) {
+    updateSensors(t);
+    renderNoseCamera();
+  }
+
+  controls.target.lerp(new THREE.Vector3(robotRoot.position.x, robotRoot.position.y + 0.2, robotRoot.position.z), dt * 4);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
