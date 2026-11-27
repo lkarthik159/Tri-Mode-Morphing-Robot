@@ -1,0 +1,12 @@
+# GitHub Linguist overrides
+# Mark HTML files as documentation so they don't dominate language stats
+index.html linguist-documentation
+website/** linguist-documentation
+
+# Ensure Arduino .ino files are detected as C++
+*.ino linguist-language=C++
+
+# Ensure proper detection
+*.py linguist-detectable=true
+*.cpp linguist-detectable=true
+*.h linguist-detectable=true
