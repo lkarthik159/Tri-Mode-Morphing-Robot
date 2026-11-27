@@ -14,7 +14,7 @@
 </p>
 
 <p>
-  <a href="https://lkarthik159.github.io/Tri-Mode-Morphing-Robot-3D-Simulation-/"><strong>🚀 Launch Live 3D Simulation</strong></a>
+  <a href="https://lkarthik159.github.io/Tri-Mode-Morphing-Robot/"><strong>🚀 Launch Live 3D Simulation</strong></a>
   ·
   <a href="#-tri-mode-locomotion-architecture"><strong>🔄 Tri-Mode Architecture</strong></a>
   ·
