@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Astra Quad — An 18-DOF Tri-Mode Morphing Hexapod-to-Hexacopter Search & Rescue Robot capable of crawling, rolling, and flying through hazardous subterranean environments." />
+  <title>Astra Quad — Tri-Mode Morphing Rescue Robot</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23050810'/><polygon points='50,12 85,32 85,68 50,88 15,68 15,32' fill='none' stroke='%2338bdf8' stroke-width='6'/><circle cx='50' cy='50' r='12' fill='%23f59e0b'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050810; --bg-elevated: #0a101d; --panel: rgba(13, 20, 36, 0.72);
+      --border: rgba(56, 189, 248, 0.22); --border-soft: rgba(148, 163, 184, 0.16);
+      --cyan: #38bdf8; --cyan-dim: rgba(56, 189, 248, 0.15);
+      --orange: #f59e0b; --orange-dim: rgba(245, 158, 11, 0.15);
+      --emerald: #34d399; --danger: #f87171; --text: #e2e8f0; --muted: #94a3b8;
+      --radius: 16px; --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+    body {
+      background: radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.08), transparent 36%),
+                  radial-gradient(circle at 82% 28%, rgba(245, 158, 11, 0.07), transparent 34%), var(--bg);
+      color: var(--text); font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; line-height: 1.6; overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .brand-name { font-family: 'Space Grotesk', 'Segoe UI', sans-serif; letter-spacing: -0.02em; }
+    code, .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    a { color: inherit; text-decoration: none; }
+    .grid-bg {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image: linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px; mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+    }
+    .container { width: min(1200px, 92%); margin: 0 auto; position: relative; z-index: 2; }
+    section { padding: 88px 0; position: relative; z-index: 2; }
+    .section-tag {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+      background: var(--cyan-dim); border: 1px solid var(--border); color: var(--cyan);
+      font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 14px;
+    }
+    .section-tag.orange { background: var(--orange-dim); border-color: rgba(245, 158, 11, 0.32); color: var(--orange); }
+    .section-header { text-align: center; max-width: 740px; margin: 0 auto 48px; }
+    .section-header h2 { font-size: clamp(1.9rem, 3.6vw, 2.75rem); line-height: 1.15; margin-bottom: 14px; }
+    .section-header p { color: var(--muted); font-size: 1.02rem; }
+    .glass {
+      background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow);
+      transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    .glass:hover { border-color: rgba(56, 189, 248, 0.42); transform: translateY(-4px); box-shadow: 0 24px 60px rgba(2, 132, 199, 0.14); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 13px 24px; border-radius: 12px; font-weight: 600; font-size: 0.95rem;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.22s ease;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #03111f; box-shadow: 0 0 28px rgba(56, 189, 248, 0.35); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 36px rgba(56, 189, 248, 0.55); }
+    .btn-secondary { background: rgba(15, 23, 42, 0.8); border-color: var(--border); color: var(--text); }
+    .btn-secondary:hover { border-color: var(--orange); color: #fff; background: rgba(245, 158, 11, 0.12); transform: translateY(-2px); }
+
+    /* Navbar */
+    .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; padding: 14px 0; transition: 0.25s ease; border-bottom: 1px solid transparent; }
+    .navbar.scrolled { background: rgba(5, 8, 16, 0.86); backdrop-filter: blur(16px); border-bottom-color: var(--border-soft); }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 700; font-size: 1.15rem; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(245, 158, 11, 0.22)); border: 1px solid var(--border);
+    }
+    .nav-links { display: none; align-items: center; gap: 22px; list-style: none; font-size: 0.9rem; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--cyan); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .nav-toggle { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border-soft); color: var(--text); cursor: pointer; }
+    .mobile-menu { display: none; position: fixed; top: 68px; left: 4%; right: 4%; z-index: 99; padding: 18px; flex-direction: column; gap: 12px; }
+    .mobile-menu.open { display: flex; }
+    .mobile-menu a { padding: 8px 10px; border-radius: 8px; color: var(--text); font-weight: 500; }
+    .mobile-menu a:hover { background: var(--cyan-dim); color: var(--cyan); }
+
+    /* Hero */
+    .hero { min-height: 100vh; display: flex; align-items: center; padding: 116px 0 76px; overflow: hidden; position: relative; }
+    #particleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+    .hero-grid { display: grid; grid-template-columns: 1fr; gap: 44px; align-items: center; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82); border: 1px solid var(--border); font-size: 0.82rem; color: var(--cyan); margin-bottom: 20px;
+    }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 12px var(--orange); animation: ping 1.8s infinite; }
+    @keyframes ping { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.5; } }
+    .hero h1 {
+      font-size: clamp(2.8rem, 6.2vw, 4.7rem); line-height: 1.03; margin-bottom: 14px;
+      background: linear-gradient(120deg, #ffffff 15%, #38bdf8 60%, #f59e0b 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-subtitle { font-size: clamp(1.15rem, 2.2vw, 1.55rem); color: #cbd5e1; font-weight: 600; margin-bottom: 16px; }
+    .hero-desc { color: var(--muted); max-width: 600px; margin-bottom: 28px; font-size: 1.02rem; }
+    .hero-ctas { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 34px; }
+    .hero-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 540px; }
+    .kpi { padding: 12px 14px; border-radius: 12px; background: rgba(13, 20, 36, 0.72); border: 1px solid var(--border-soft); }
+    .kpi strong { display: block; font-size: 1.2rem; color: var(--cyan); font-family: 'JetBrains Mono', monospace; }
+    .kpi span { font-size: 0.76rem; color: var(--muted); }
+    .hero-visual { padding: 24px; position: relative; overflow: hidden; }
+    .blueprint-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 0.78rem; color: var(--muted); }
+    .status-chip { padding: 3px 10px; border-radius: 999px; background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(245, 158, 11, 0.35); font-weight: 600; }
+    .hex-svg { width: 100%; max-width: 420px; display: block; margin: 6px auto; }
+    .spin-slow { transform-origin: center; animation: spinSlow 24s linear infinite; }
+    .spin-rev { transform-origin: center; animation: spinSlow 16s linear infinite reverse; }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    .blueprint-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; text-align: center; }
+    .blueprint-foot div { padding: 8px; border-radius: 10px; background: rgba(5, 8, 16, 0.65); border: 1px solid var(--border-soft); font-size: 0.75rem; }
+    .blueprint-foot b { display: block; color: var(--text); font-family: 'JetBrains Mono', monospace; }
+
+    /* Mode Cards & Morph Sequence */
+    .modes-grid, .hw-grid, .sensor-grid, .gallery-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    .mode-card { padding: 28px; position: relative; overflow: hidden; }
+    .mode-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--cyan), transparent); }
+    .mode-card.roll::before { background: linear-gradient(90deg, var(--emerald), transparent); }
+    .mode-card.fly::before { background: linear-gradient(90deg, var(--orange), transparent); }
+    .mode-icon { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; background: var(--cyan-dim); border: 1px solid var(--border); color: var(--cyan); margin-bottom: 18px; }
+    .mode-card.roll .mode-icon { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.35); color: var(--emerald); }
+    .mode-card.fly .mode-icon { background: var(--orange-dim); border-color: rgba(245, 158, 11, 0.35); color: var(--orange); }
+    .mode-card h3 { font-size: 1.35rem; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .key-cap { font-size: 0.75rem; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border-soft); color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .mode-card p { color: var(--muted); font-size: 0.94rem; margin-bottom: 18px; }
+    .mode-list { list-style: none; display: grid; gap: 8px; font-size: 0.86rem; color: #cbd5e1; }
+    .mode-list li::before { content: "▹ "; color: var(--cyan); font-weight: 700; }
+    .mode-card.roll .mode-list li::before { color: var(--emerald); }
+    .mode-card.fly .mode-list li::before { color: var(--orange); }
+    .morph-wrap { padding: 28px; }
+    .morph-steps { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 22px; }
+    .step-card { padding: 20px; border-radius: 14px; background: rgba(5, 8, 16, 0.58); border: 1px solid var(--border-soft); cursor: pointer; transition: 0.25s ease; }
+    .step-card.active { border-color: var(--cyan); background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), rgba(5, 8, 16, 0.75)); box-shadow: 0 0 26px rgba(56, 189, 248, 0.15); }
+    .step-num { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--orange); font-weight: 700; margin-bottom: 6px; }
+    .step-card h4 { font-size: 1.06rem; margin-bottom: 6px; }
+    .step-card p, .hw-card p, .gallery-body p { font-size: 0.86rem; color: var(--muted); }
+    .morph-stage { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: 14px; background: rgba(10, 16, 29, 0.9); border: 1px solid var(--border); }
+    .morph-bar { flex: 1 1 240px; height: 8px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
+    .morph-fill { height: 100%; width: 25%; background: linear-gradient(90deg, var(--cyan), var(--orange)); transition: width 0.45s ease; }
+
+    /* Hardware, Specs & Sensors */
+    .filter-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 26px; }
+    .filter-btn { padding: 8px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border-soft); color: var(--muted); font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .filter-btn.active, .filter-btn:hover { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+    .hw-card { padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .hw-card.hidden { display: none; }
+    .hw-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .hw-badge { font-size: 0.72rem; padding: 3px 9px; border-radius: 6px; background: var(--cyan-dim); color: var(--cyan); font-family: 'JetBrains Mono', monospace; }
+    .hw-badge.orange { background: var(--orange-dim); color: var(--orange); }
+    .hw-card h3 { font-size: 1.06rem; }
+    .hw-card .model { font-size: 0.8rem; color: var(--cyan); font-family: 'JetBrains Mono', monospace; }
+    .specs-counters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 28px; }
+    .spec-stat { padding: 24px 18px; text-align: center; }
+    .spec-stat .val { font-size: clamp(1.9rem, 3.5vw, 2.7rem); font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--cyan); }
+    .spec-stat.orange .val { color: var(--orange); }
+    .spec-stat .lbl { font-size: 0.86rem; color: var(--muted); margin-top: 4px; }
+    .twr-panel { padding: 26px; }
+    .twr-bars { display: grid; gap: 14px; margin-top: 18px; }
+    .twr-row { display: grid; gap: 6px; }
+    .twr-meta { display: flex; justify-content: space-between; font-size: 0.86rem; }
+    .twr-track { height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); overflow: hidden; }
+    .twr-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--orange)); }
+    .sensor-card { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+    .sensor-viz { height: 52px; border-radius: 10px; background: rgba(5, 8, 16, 0.72); border: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+    .sensor-pill { padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: var(--emerald); }
+    .sensor-pill.warn { background: var(--orange-dim); color: var(--orange); }
+
+    /* Sim Embed, Architecture, Gallery, About & Footer */
+    .sim-frame-wrap { padding: 18px; }
+    .sim-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); margin-bottom: 14px; }
+    .sim-dots { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--muted); }
+    .sim-dots i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .sim-iframe-box { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 340px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #03060d; }
+    .sim-iframe-box iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .sim-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 0.82rem; color: var(--muted); }
+    .sim-controls span { padding: 5px 10px; border-radius: 8px; background: rgba(5, 8, 16, 0.7); border: 1px solid var(--border-soft); }
+    .sim-controls b { color: var(--cyan); font-family: 'JetBrains Mono', monospace; }
+    .arch-diagram { padding: 26px; display: grid; gap: 16px; }
+    .arch-layer { padding: 18px; border-radius: 14px; background: rgba(5, 8, 16, 0.65); border: 1px solid var(--border-soft); }
+    .arch-layer-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--orange); font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; }
+    .arch-nodes { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .arch-node { padding: 13px 15px; border-radius: 10px; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.25); }
+    .arch-node strong { display: block; font-size: 0.92rem; margin-bottom: 3px; }
+    .arch-node span { font-size: 0.79rem; color: var(--muted); }
+    .arch-bus { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--cyan); font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; }
+    .arch-bus::before, .arch-bus::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent); }
+    .gallery-card { overflow: hidden; padding: 0; position: relative; }
+    .gallery-thumb { height: 184px; position: relative; overflow: hidden; background: radial-gradient(circle at 30% 30%, rgba(56, 189, 248, 0.18), rgba(5, 8, 16, 0.96)); display: grid; place-items: center; border-bottom: 1px solid var(--border-soft); }
+    .gallery-thumb svg { width: 78%; height: 78%; transition: transform 0.35s ease; }
+    .gallery-card:hover .gallery-thumb svg { transform: scale(1.08); }
+    .gallery-overlay { position: absolute; top: 12px; left: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(5, 8, 16, 0.84); border: 1px solid var(--border); font-size: 0.72rem; color: var(--cyan); }
+    .gallery-body { padding: 18px; }
+    .gallery-body h4 { font-size: 1.02rem; margin-bottom: 5px; }
+    .about-card { padding: 34px; display: grid; grid-template-columns: 1fr; gap: 26px; align-items: center; }
+    .avatar-ring { width: 96px; height: 96px; border-radius: 24px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(245, 158, 11, 0.24)); border: 1px solid var(--border); font-family: 'Space Grotesk', sans-serif; font-size: 2rem; font-weight: 700; color: #fff; }
+    footer { border-top: 1px solid var(--border-soft); padding: 40px 0; position: relative; z-index: 2; background: rgba(5, 8, 16, 0.92); }
+    .footer-inner { display: flex; flex-direction: column; gap: 20px; justify-content: space-between; align-items: flex-start; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.88rem; color: var(--muted); }
+    .footer-links a:hover { color: var(--cyan); }
+    .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* Responsive Breakpoints (Mobile-First) */
+    @media (min-width: 640px) {
+      .hw-grid, .sensor-grid, .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+      .specs-counters { grid-template-columns: repeat(4, 1fr); }
+      .morph-steps { grid-template-columns: repeat(2, 1fr); }
+      .arch-nodes { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (min-width: 960px) {
+      .nav-links { display: flex; }
+      .nav-toggle { display: none; }
+      .hero-grid { grid-template-columns: 1.15fr 0.85fr; }
+      .modes-grid { grid-template-columns: repeat(3, 1fr); }
+      .morph-steps { grid-template-columns: repeat(4, 1fr); }
+      .hw-grid { grid-template-columns: repeat(3, 1fr); }
+      .sensor-grid, .gallery-grid { grid-template-columns: repeat(3, 1fr); }
+      .about-card { grid-template-columns: auto 1fr auto; }
+      .footer-inner { flex-direction: row; align-items: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+
+  <!-- Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#hero" class="brand">
+        <span class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"></polygon>
+            <circle cx="12" cy="12" r="3" fill="#f59e0b" stroke="none"></circle>
+          </svg>
+        </span>
+        <span class="brand-name">ASTRA <span style="color: var(--cyan);">QUAD</span></span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#features">Modes</a></li>
+        <li><a href="#how-it-works">Morphing</a></li>
+        <li><a href="#hardware">Hardware</a></li>
+        <li><a href="#specs">Specs</a></li>
+        <li><a href="#sensors">Sensors</a></li>
+        <li><a href="#simulation">3D Sim</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-secondary" style="padding: 8px 14px; font-size: 0.84rem;" href="https://github.com/lkarthik159/Tri-Mode-Morphing-Robot" target="_blank" rel="noopener">GitHub</a>
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-menu glass" id="mobileMenu" aria-label="Mobile navigation">
+    <a href="#features">Tri-Mode Features</a>
+    <a href="#how-it-works">How It Works</a>
+    <a href="#hardware">Hardware Components</a>
+    <a href="#specs">Technical Specs</a>
+    <a href="#sensors">Sensor Suite</a>
+    <a href="#simulation">3D Simulation</a>
+    <a href="#architecture">System Architecture</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#about">About</a>
+  </nav>
+
+  <!-- 1. Hero Section -->
+  <section class="hero" id="hero">
+    <canvas id="particleCanvas" aria-hidden="true"></canvas>
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-badge"><span class="pulse-dot"></span> Subterranean Search &amp; Rescue Platform</div>
+        <h1>Astra Quad</h1>
+        <p class="hero-subtitle">Tri-Mode Morphing Rescue Robot</p>
+        <p class="hero-desc">
+          An 18-DOF hexapod-to-hexacopter platform engineered for GPS-denied collapsed coal mines and flooded shafts—reusing six articulated limbs to <strong>Crawl</strong>, <strong>Lock &amp; Roll</strong>, and <strong>Transform &amp; Fly</strong>.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="https://lkarthik159.github.io/Tri-Mode-Morphing-Robot-3D-Simulation-/" target="_blank" rel="noopener">
+            <span>View Simulation</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/lkarthik159/Tri-Mode-Morphing-Robot" target="_blank" rel="noopener">
+            <span>GitHub Repo</span>
+          </a>
+          <a class="btn btn-secondary" href="#simulation">Embedded Preview ↓</a>
+        </div>
+        <div class="hero-kpis">
+          <div class="kpi"><strong>18 DOF</strong><span>Analytical IK Limbs</span></div>
+          <div class="kpi"><strong>3 Modes</strong><span>Crawl · Roll · Fly</span></div>
+          <div class="kpi"><strong style="color: var(--orange);">≥ 2.5:1</strong><span>Flight TWR Margin</span></div>
+        </div>
+      </div>
+
+      <div class="glass hero-visual">
+        <div class="blueprint-head">
+          <span class="mono">DIGITAL TWIN // KINEMATIC CORE</span>
+          <span class="status-chip">MODE: HEX-MORPH</span>
+        </div>
+        <svg class="hex-svg" viewBox="0 0 360 320" fill="none" aria-label="Astra Quad Morphing Geometry Diagram">
+          <circle cx="180" cy="160" r="128" stroke="rgba(56,189,248,0.18)" stroke-dasharray="6 6" class="spin-slow" />
+          <circle cx="180" cy="160" r="92" stroke="rgba(245,158,11,0.2)" stroke-dasharray="4 8" class="spin-rev" />
+          <!-- 6 Symmetric Limbs & Folding Prop Arcs -->
+          <g stroke="#38bdf8" stroke-width="2.5">
+            <line x1="180" y1="160" x2="290" y2="96" /><line x1="180" y1="160" x2="290" y2="224" />
+            <line x1="180" y1="160" x2="180" y2="34" /><line x1="180" y1="160" x2="180" y2="286" />
+            <line x1="180" y1="160" x2="70" y2="96" /><line x1="180" y1="160" x2="70" y2="224" />
+          </g>
+          <!-- Rotor Disks -->
+          <g stroke="#f59e0b" stroke-width="1.5" fill="rgba(245,158,11,0.08)">
+            <circle cx="290" cy="96" r="24" /><circle cx="290" cy="224" r="24" />
+            <circle cx="180" cy="34" r="24" /><circle cx="180" cy="286" r="24" />
+            <circle cx="70" cy="96" r="24" /><circle cx="70" cy="224" r="24" />
+          </g>
+          <!-- Chassis -->
+          <polygon points="180,118 218,140 218,180 180,202 142,180 142,140" fill="#0b1324" stroke="#38bdf8" stroke-width="2.5" />
+          <circle cx="180" cy="160" r="16" fill="rgba(56,189,248,0.22)" stroke="#f59e0b" stroke-width="2" />
+          <text x="180" y="164" text-anchor="middle" fill="#e2e8f0" font-size="10" font-family="JetBrains Mono">60°</text>
+        </svg>
+        <div class="blueprint-foot">
+          <div><b style="color: var(--cyan);">±15°</b>Sector Clamp</div>
+          <div><b style="color: var(--orange);">0° Stop</b>Thrust Lock</div>
+          <div><b style="color: var(--emerald);">360°</b>LiDAR SLAM</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Features Overview -->
+  <section id="features">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">Tri-Mode Locomotion</span>
+        <h2>One Chassis. Three Terrain Domains.</h2>
+        <p>Instead of carrying dead-weight propulsion, Astra Quad repurposes the same six 3-DOF limbs across walking, rolling, and aerial flight.</p>
+      </div>
+      <div class="modes-grid">
+        <article class="glass mode-card reveal">
+          <div class="mode-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 10l-3 4m17-4l3 4M6 14l-2 5m14-5l2 5M9 7h6l2 5H7l2-5z"/>
+            </svg>
+          </div>
+          <h3>CRAWL <span class="key-cap">KEY 1</span></h3>
+          <p>18-DOF analytical inverse kinematics solver with radial sector clamping (±15°) prevents adjacent leg collisions across collapsed rubble.</p>
+          <ul class="mode-list">
+            <li>Tripod, Ripple &amp; Wave adaptive gaits</li>
+            <li>3-axis Pitch/Roll/Yaw body leveling</li>
+            <li>Navigates steep rockfalls &amp; mine timber</li>
+          </ul>
+        </article>
+
+        <article class="glass mode-card roll reveal">
+          <div class="mode-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>
+              <path d="M12 4v3m0 10v3M4 12h3m10 0h3"/>
+            </svg>
+          </div>
+          <h3>LOCK &amp; ROLL <span class="key-cap">KEY 2</span></h3>
+          <p>Legs fold into a compact +9° low-CG stance, planting six motorized omni-wheels on flat haulage floors and steel mine rails.</p>
+          <ul class="mode-list">
+            <li>Holonomic strafing &amp; zero-radius yaw</li>
+            <li>Up to 1.8 m/s energy-saving cruise</li>
+            <li>High endurance for long tunnel approaches</li>
+          </ul>
+        </article>
+
+        <article class="glass mode-card fly reveal">
+          <div class="mode-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 12L4 6m8 6l8-6M12 12l-8 6m8-6l8 6"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </div>
+          <h3>TRANSFORM &amp; FLY <span class="key-cap">KEY 3</span></h3>
+          <p>Coxa joints index to a symmetric 60° hex-star while femurs lock against 0° mechanical hard-stops to clear flooded pits and shafts.</p>
+          <ul class="mode-list">
+            <li>Zero flight thrust passes through servo gears</li>
+            <li>6× folding carbon props unfold centrifugally</li>
+            <li>STM32 F405 PID flight stabilization</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. How It Works -->
+  <section id="how-it-works">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag orange">Morphing Sequence</span>
+        <h2>How the Transformation Works</h2>
+        <p>Click any step below—or watch the automated sequence—to trace how Astra Quad safely transitions from ground traversal to hexacopter flight.</p>
+      </div>
+      <div class="glass morph-wrap reveal">
+        <div class="morph-steps" id="morphSteps">
+          <div class="step-card active" data-step="0" data-progress="25%" data-label="Step 01 · Coxa joints index to 60° symmetric hex-star geometry">
+            <div class="step-num">STEP 01</div>
+            <h4>Hex-Star Alignment</h4>
+            <p>Six coxa servos rotate outward to symmetric 60° radial spacing, maximizing tip-to-tip propeller clearance.</p>
+          </div>
+          <div class="step-card" data-step="1" data-progress="50%" data-label="Step 02 · Femurs lock into 0° CNC mechanical thrust hard-stops">
+            <div class="step-num">STEP 02</div>
+            <h4>0° Hard-Stop Lock</h4>
+            <p>Femurs pitch level against structural 6061 aluminum stops so rotor lift bypasses servo gearboxes.</p>
+          </div>
+          <div class="step-card" data-step="2" data-progress="75%" data-label="Step 03 · Tibias tuck into shock-absorbing landing skids">
+            <div class="step-num">STEP 03</div>
+            <h4>Tibia Skid Tuck</h4>
+            <p>Distal tibia segments fold downward to 145°, forming rugged six-point skids for uneven landing zones.</p>
+          </div>
+          <div class="step-card" data-step="3" data-progress="100%" data-label="Step 04 · STM32 F405 arms via DShot600; 6 folding props spool up">
+            <div class="step-num">STEP 04</div>
+            <h4>Prop Spool &amp; Liftoff</h4>
+            <p>Hall-effect switches confirm lock; STM32 F405 arms BLHeli_32 ESCs and unfolds carbon blades for climb.</p>
+          </div>
+        </div>
+        <div class="morph-stage">
+          <span class="mono" id="morphStatus" style="font-size: 0.85rem; color: var(--cyan);">Step 01 · Coxa joints index to 60° symmetric hex-star geometry</span>
+          <div class="morph-bar"><div class="morph-fill" id="morphFill"></div></div>
+          <button class="btn btn-secondary" id="toggleMorphAuto" style="padding: 7px 14px; font-size: 0.8rem;">Pause Sequence</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Hardware Components -->
+  <section id="hardware">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">Bill of Hardware</span>
+        <h2>12-Subsystem Hardware Stack</h2>
+        <p>Every subsystem is selected for high-torque mechanical resilience, subterranean RF penetration, and noise-isolated power delivery.</p>
+      </div>
+      <div class="filter-bar reveal">
+        <button class="filter-btn active" data-filter="all">All Components (12)</button>
+        <button class="filter-btn" data-filter="compute">Compute &amp; RF</button>
+        <button class="filter-btn" data-filter="actuation">Actuation &amp; Power</button>
+        <button class="filter-btn" data-filter="sensors">Sensors</button>
+      </div>
+      <div class="hw-grid" id="hwGrid">
+        <article class="glass hw-card reveal" data-cat="compute">
+          <div class="hw-top"><h3>Raspberry Pi</h3><span class="hw-badge">COMPUTE</span></div>
+          <div class="model">Raspberry Pi 4B (4 GB / 8 GB)</div>
+          <p>Runs Python autonomy loop, 18-DOF IK solver, SLAM mapping, mmWave FFT fusion, and LoRa hazard alerts.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="sensors">
+          <div class="hw-top"><h3>LiDAR</h3><span class="hw-badge">PERCEPTION</span></div>
+          <div class="model">Slamtec RPLidar A1M8 (360°)</div>
+          <p>12 m range laser scanner mapping dark mine walls, timber supports, and rockfalls in real time.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="sensors">
+          <div class="hw-top"><h3>Depth Sensor</h3><span class="hw-badge">PERCEPTION</span></div>
+          <div class="model">Intel RealSense D435i RGB-D</div>
+          <p>USB 3.0 stereo depth camera detecting flooded pit drop-offs, overhead clearance, and boulder height.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="sensors">
+          <div class="hw-top"><h3>mmWave Radar</h3><span class="hw-badge orange">RESCUE</span></div>
+          <div class="model">TI IWR1443 (60 GHz)</div>
+          <p>Penetrates dense coal dust and rubble to lock onto trapped survivor heartbeats and respiration.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="actuation">
+          <div class="hw-top"><h3>Servos</h3><span class="hw-badge">ACTUATION</span></div>
+          <div class="model">18× Digital Servos + 2× PCA9685</div>
+          <p>25–80 kg·cm metal-gear actuators driven over 400 kHz I2C for Coxa, Femur, and Tibia joints.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="actuation">
+          <div class="hw-top"><h3>Drone Motors</h3><span class="hw-badge orange">PROPULSION</span></div>
+          <div class="model">6× Outrunners (2807–3115 KV)</div>
+          <p>Distal femur-mounted 3 CW / 3 CCW brushless motors paired with 5"–9" folding carbon-nylon props.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="compute">
+          <div class="hw-top"><h3>Flight Controller</h3><span class="hw-badge orange">FLIGHT</span></div>
+          <div class="model">STM32 F405 + 35A–45A BLHeli_32</div>
+          <p>Executes high-rate PID attitude stabilization via Betaflight/INAV, linked over MAVLink &amp; DShot600.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="actuation">
+          <div class="hw-top"><h3>Wheels</h3><span class="hw-badge">LOCOMOTION</span></div>
+          <div class="model">6× Motorized Omni-Wheels</div>
+          <p>Free-spinning lateral rollers enable holonomic strafing and zero-radius turning in narrow mine tunnels.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="sensors">
+          <div class="hw-top"><h3>Gas Sensors</h3><span class="hw-badge">HAZMAT</span></div>
+          <div class="model">CH₄ · CO · H₂S · O₂ + ADS1115</div>
+          <p>16-bit I2C multi-gas array flagging explosive methane pockets, toxic CO, and oxygen depletion.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="sensors">
+          <div class="hw-top"><h3>Thermal Camera</h3><span class="hw-badge orange">IMAGING</span></div>
+          <div class="model">Nose Gimbal RGB + Ironbow IR</div>
+          <p>2-DOF stabilized optical + infrared gimbal with LED headlights to isolate body heat in zero-visibility smoke.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="compute">
+          <div class="hw-top"><h3>LoRa</h3><span class="hw-badge">TELEMETRY</span></div>
+          <div class="model">Ebyte E22 (433 / 915 MHz)</div>
+          <p>22 dBm long-range transceiver penetrating tunnel bends to relay gas alarms and survivor vitals to surface.</p>
+        </article>
+        <article class="glass hw-card reveal" data-cat="actuation">
+          <div class="hw-top"><h3>Battery</h3><span class="hw-badge orange">POWER</span></div>
+          <div class="model">4S/6S LiPo + Dual 200W Buck</div>
+          <p>6000–8000 mAh 6S pack splits high-current ESC bus from noise-isolated 6.0–7.4 V servo and 5 V compute rails.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Technical Specs -->
+  <section id="specs">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">Engineering Metrics</span>
+        <h2>Technical Specifications &amp; Propulsion Margins</h2>
+        <p>Sized for a 6.0–7.0 kg heavy-lift rescue payload with ≥ 2:1 thrust-to-weight safety margin inside 1.23 m mine tunnels.</p>
+      </div>
+      <div class="specs-counters reveal">
+        <div class="glass spec-stat"><div class="val" data-count="18">18</div><div class="lbl">Degrees of Freedom (6×3)</div></div>
+        <div class="glass spec-stat"><div class="val" data-count="6">6</div><div class="lbl">Motorized Omni-Wheels</div></div>
+        <div class="glass spec-stat orange"><div class="val" data-count="6">6</div><div class="lbl">Folding Carbon Rotors</div></div>
+        <div class="glass spec-stat"><div class="val">360°</div><div class="lbl">12 m LiDAR SLAM Sweep</div></div>
+      </div>
+
+      <div class="glass twr-panel reveal">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:center;">
+          <h3>Thrust-to-Weight Ratio (6.0 kg AUW Baseline)</h3>
+          <span class="mono" style="font-size:0.82rem; color:var(--orange);">TARGET SAFETY THRESHOLD ≥ 2.00 TWR</span>
+        </div>
+        <div class="twr-bars">
+          <div class="twr-row">
+            <div class="twr-meta"><span><strong>3115 900KV</strong> · 9" Folding Props (6S) — 21.60 kgf Total</span><span class="mono" style="color:var(--emerald);">3.60 : 1 (Strong)</span></div>
+            <div class="twr-track"><div class="twr-fill" style="width: 96%;"></div></div>
+          </div>
+          <div class="twr-row">
+            <div class="twr-meta"><span><strong>2809 1250KV</strong> · 7" 3-Blade Props (6S) — 15.00 kgf Total</span><span class="mono" style="color:var(--cyan);">2.50 : 1 (Recommended)</span></div>
+            <div class="twr-track"><div class="twr-fill" style="width: 72%;"></div></div>
+          </div>
+          <div class="twr-row">
+            <div class="twr-meta"><span><strong>2807 1700KV</strong> · 6" 3-Blade Props (4S) — 12.00 kgf Total</span><span class="mono" style="color:var(--orange);">2.00 : 1 (At Limit)</span></div>
+            <div class="twr-track"><div class="twr-fill" style="width: 56%;"></div></div>
+          </div>
+          <div class="twr-row">
+            <div class="twr-meta"><span><strong>2306 1700KV</strong> · 5" 3-Blade Props (4S) — 8.10 kgf Total</span><span class="mono" style="color:var(--danger);">1.35 : 1 (Light Prototype Only)</span></div>
+            <div class="twr-track"><div class="twr-fill" style="width: 38%; background: var(--danger);"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Sensor Suite -->
+  <section id="sensors">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">Subterranean Perception</span>
+        <h2>Multi-Modal Rescue Sensor Suite</h2>
+        <p>Fuses optical, thermal, millimeter-wave, laser, and chemical telemetry to locate survivors and classify mine hazards autonomously.</p>
+      </div>
+      <div class="sensor-grid">
+        <article class="glass sensor-card reveal">
+          <div class="sensor-viz"><span style="color:var(--cyan);">RPLIDAR A1M8</span><span class="sensor-pill">360° · 12 m</span></div>
+          <h3>360° LiDAR SLAM</h3>
+          <p>Generates real-time occupancy grids of dark haulage tunnels, timber props, and rubble variance for autonomous pathing.</p>
+        </article>
+        <article class="glass sensor-card reveal">
+          <div class="sensor-viz"><span style="color:var(--cyan);">REALSENSE D435i</span><span class="sensor-pill">640×480 @ 30fps</span></div>
+          <h3>RGB-D Pit &amp; Clearance Mapping</h3>
+          <p>Measures floor drop-offs (&gt;1.45 m triggers Fly mode) and validates overhead tunnel vault clearance before takeoff.</p>
+        </article>
+        <article class="glass sensor-card reveal">
+          <div class="sensor-viz"><span style="color:var(--orange);">TI IWR1443 60GHz</span><span class="sensor-pill warn">HR + RR LOCK</span></div>
+          <h3>Through-Rubble Vital Radar</h3>
+          <p>Extracts micro-Doppler chest displacement peaks (bpm &amp; breaths/min) through thick coal dust and collapsed rock.</p>
+        </article>
+        <article class="glass sensor-card reveal">
+          <div class="sensor-viz"><span style="color:var(--orange);">IRONBOW IR + RGB</span><span class="sensor-pill warn">31–40.5 °C</span></div>
+          <h3>Dual-Mode Nose Gimbal</h3>
+          <p>Toggles between LED-illuminated optical vision and false-color Ironbow thermal imaging to spot survivors in smoke.</p>
+        </article>
+        <article class="glass sensor-card reveal">
+          <div class="sensor-viz"><span style="color:var(--cyan);">CH₄ · CO · H₂S · O₂</span><span class="sensor-pill">16-BIT ADC</span></div>
+          <h3>Multi-Gas Hazard Monitor</h3>
+          <p>Continuously samples explosive methane (% LEL), carbon monoxide (ppm), hydrogen sulfide, and O₂ deficiency thresholds.</p>
+        </article>
+        <article class="glass sensor-card reveal">
+          <div class="sensor-viz"><span style="color:var(--cyan);">4× HC-SR04 PODS</span><span class="sensor-pill">&lt; 1.5 m ALERT</span></div>
+          <h3>360° Proximity &amp; Touchdown</h3>
+          <p>Guards front, rear, and lateral walls inside tight passages while confirming ground contact during flight landing.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. 3D Simulation Embed -->
+  <section id="simulation">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag orange">WebGL Digital Twin</span>
+        <h2>Interactive 3D Simulation</h2>
+        <p>Test Crawl, Lock &amp; Roll, and Transform &amp; Fly transitions live in Three.js with the Coal Mine rescue scenario, X-Ray shell, and Ironbow IR feed.</p>
+      </div>
+      <div class="glass sim-frame-wrap reveal">
+        <div class="sim-toolbar">
+          <div class="sim-dots">
+            <i style="background:#ef4444;"></i><i style="background:#f59e0b;"></i><i style="background:#22c55e;"></i>
+            <span class="mono" style="margin-left:6px;">lkarthik159.github.io/Tri-Mode-Morphing-Robot-3D-Simulation-/</span>
+          </div>
+          <a class="btn btn-primary" style="padding:8px 16px; font-size:0.84rem;" href="https://lkarthik159.github.io/Tri-Mode-Morphing-Robot-3D-Simulation-/" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+        </div>
+        <div class="sim-iframe-box">
+          <iframe
+            src="https://lkarthik159.github.io/Tri-Mode-Morphing-Robot-3D-Simulation-/"
+            title="Astra Quad Live Three.js 3D Simulation"
+            loading="lazy"
+            allowfullscreen>
+          </iframe>
+        </div>
+        <div class="sim-controls">
+          <span><b>1 / 2 / 3</b> Morph Modes</span>
+          <span><b>W A S D</b> Drive / Strafe</span>
+          <span><b>Q / E</b> Yaw Heading</span>
+          <span><b>Space / Shift</b> Altitude (Fly)</span>
+          <span><b>Auto Mission</b> 4-Phase Rescue Demo</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Architecture Diagram (Pure CSS) -->
+  <section id="architecture">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">System Topology</span>
+        <h2>Dual-Layer Robotics Architecture</h2>
+        <p>High-level autonomy on the Raspberry Pi 4B coordinates seamlessly with real-time STM32 F405 flight control and noise-isolated actuation buses.</p>
+      </div>
+      <div class="glass arch-diagram reveal">
+        <div class="arch-layer">
+          <div class="arch-layer-title"><span>Layer 01 · Sensing &amp; Surface RF Link</span><span class="mono">USB 3.0 · UART · I2C · GPIO</span></div>
+          <div class="arch-nodes">
+            <div class="arch-node"><strong>Vision &amp; SLAM</strong><span>RPLidar A1M8 + RealSense D435i + RGB/IR Gimbal</span></div>
+            <div class="arch-node"><strong>Rescue &amp; Hazmat</strong><span>TI IWR1443 60GHz Radar + CH₄/CO/H₂S/O₂ + 4× HC-SR04</span></div>
+            <div class="arch-node"><strong>Ebyte E22 LoRa GCS</strong><span>433/915 MHz Encrypted Telemetry &amp; Survivor Alerts</span></div>
+          </div>
+        </div>
+
+        <div class="arch-bus">SENSOR FUSION · 50 Hz AUTONOMY LOOP</div>
+
+        <div class="arch-layer" style="border-color: rgba(56,189,248,0.4);">
+          <div class="arch-layer-title" style="color:var(--cyan);"><span>Layer 02 · Companion Compute (Raspberry Pi 4B)</span><span class="mono">PYTHON · NUMPY</span></div>
+          <div class="arch-nodes">
+            <div class="arch-node"><strong>Tri-Mode State Machine</strong><span>Crawl ↔ Lock &amp; Roll ↔ Transform &amp; Fly Sequencer</span></div>
+            <div class="arch-node"><strong>18-DOF Analytical IK</strong><span>±15° Sector Clamp + Tripod / Ripple / Wave Gaits</span></div>
+            <div class="arch-node"><strong>Hazard &amp; Pit Detector</strong><span>Autonomous Mode Triggers &amp; Watchdog Safety</span></div>
+          </div>
+        </div>
+
+        <div class="arch-bus">I2C (400 kHz) ⇄ GROUND BUS &nbsp;|&nbsp; MAVLINK / MSP ⇄ FLIGHT BUS</div>
+
+        <div class="arch-layer">
+          <div class="arch-layer-title"><span>Layer 03 · Actuation, Flight &amp; Power Distribution</span><span class="mono">DSHOT600 · 6S LIPO</span></div>
+          <div class="arch-nodes">
+            <div class="arch-node"><strong>Dual PCA9685 PWM</strong><span>18× Digital Leg Servos + 6× Motorized Omni-Wheels</span></div>
+            <div class="arch-node"><strong>STM32 F405 Flight Stack</strong><span>6× 35A–45A BLHeli_32 ESCs → 6× Brushless Rotors</span></div>
+            <div class="arch-node"><strong>Isolated Power Bus</strong><span>6S LiPo + Dual 200W 20A Buck (5V Logic / 6–7.4V Servo)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. Gallery -->
+  <section id="gallery">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-tag">Visual Showcase</span>
+        <h2>Simulation &amp; Engineering Gallery</h2>
+        <p>Key operational configurations captured from the Astra Quad digital twin and CAD layout.</p>
+      </div>
+      <div class="gallery-grid">
+        <article class="glass gallery-card reveal">
+          <div class="gallery-thumb">
+            <span class="gallery-overlay">CRAWL MODE</span>
+            <svg viewBox="0 0 220 120" fill="none"><path d="M20 95 Q70 70 110 88 T200 82" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 4"/><rect x="75" y="42" width="70" height="22" rx="6" stroke="#38bdf8" stroke-width="2.5"/><path d="M85 64 L60 92 M110 64 L110 92 M135 64 L160 92" stroke="#38bdf8" stroke-width="2.5"/></svg>
+          </div>
+          <div class="gallery-body"><h4>18-DOF Crawl Over Coal Rubble</h4><p>Tripod and Wave gaits maintain level chassis pitch across uneven rockfalls.</p></div>
+        </article>
+        <article class="glass gallery-card reveal">
+          <div class="gallery-thumb">
+            <span class="gallery-overlay">LOCK &amp; ROLL</span>
+            <svg viewBox="0 0 220 120" fill="none"><line x1="15" y1="95" x2="205" y2="95" stroke="#34d399" stroke-width="2"/><rect x="65" y="54" width="90" height="18" rx="6" stroke="#38bdf8" stroke-width="2.5"/><circle cx="80" cy="84" r="11" stroke="#34d399" stroke-width="2.5"/><circle cx="110" cy="84" r="11" stroke="#34d399" stroke-width="2.5"/><circle cx="140" cy="84" r="11" stroke="#34d399" stroke-width="2.5"/></svg>
+          </div>
+          <div class="gallery-body"><h4>6-Wheel Omni Mine Rail Traverse</h4><p>Low-CG +9° femur posture glides rapidly down underground haulage tracks.</p></div>
+        </article>
+        <article class="glass gallery-card reveal">
+          <div class="gallery-thumb">
+            <span class="gallery-overlay">TRANSFORM &amp; FLY</span>
+            <svg viewBox="0 0 220 120" fill="none"><line x1="35" y1="45" x2="185" y2="45" stroke="#38bdf8" stroke-width="3"/><line x1="20" y1="36" x2="72" y2="36" stroke="#f59e0b" stroke-width="2.5"/><line x1="148" y1="36" x2="200" y2="36" stroke="#f59e0b" stroke-width="2.5"/><rect x="85" y="38" width="50" height="16" rx="5" fill="#0b1324" stroke="#38bdf8" stroke-width="2"/><path d="M40 96 Q110 86 180 96" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="2"/></svg>
+          </div>
+          <div class="gallery-body"><h4>Hexacopter Flight Over Flooded Pit</h4><p>Femurs rest on 0° hard-stops while six folding blades generate &gt;2:1 lift.</p></div>
+        </article>
+        <article class="glass gallery-card reveal">
+          <div class="gallery-thumb">
+            <span class="gallery-overlay">IRONBOW IR + LIDAR</span>
+            <svg viewBox="0 0 220 120" fill="none"><circle cx="110" cy="60" r="38" stroke="#38bdf8" stroke-dasharray="4 4" stroke-width="1.8"/><circle cx="110" cy="60" r="18" stroke="#f59e0b" stroke-width="2"/><circle cx="136" cy="46" r="5" fill="#ef4444"/></svg>
+          </div>
+          <div class="gallery-body"><h4>Sensor Fusion HUD Overlay</h4><p>Simultaneous 72-ray LiDAR sweep, depth frustum, and thermal survivor lock.</p></div>
+        </article>
+        <article class="glass gallery-card reveal">
+          <div class="gallery-thumb">
+            <span class="gallery-overlay">CAD EXPLODE &amp; X-RAY</span>
+            <svg viewBox="0 0 220 120" fill="none"><polygon points="110,22 155,44 110,66 65,44" stroke="#38bdf8" stroke-width="2"/><polygon points="110,48 155,70 110,92 65,70" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/></svg>
+          </div>
+          <div class="gallery-body"><h4>Internal Chassis Inspection</h4><p>Translucent X-ray shell exposes dual PCA9685 boards, STM32 F405, and LiPo bay.</p></div>
+        </article>
+        <article class="glass gallery-card reveal">
+          <div class="gallery-thumb">
+            <span class="gallery-overlay">AUTO MISSION</span>
+            <svg viewBox="0 0 220 120" fill="none"><path d="M25 85 H75 L105 62 L145 78 L195 36" stroke="#38bdf8" stroke-width="2.5"/><circle cx="25" cy="85" r="4" fill="#34d399"/><circle cx="105" cy="62" r="4" fill="#f59e0b"/><circle cx="195" cy="36" r="5" fill="#ef4444"/></svg>
+          </div>
+          <div class="gallery-body"><h4>4-Phase Autonomous Rescue</h4><p>Roll along rails → Crawl rubble → Lock survivor → Fly across flooded chasm.</p></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Team / About -->
+  <section id="about">
+    <div class="container">
+      <div class="glass about-card reveal">
+        <div class="avatar-ring">KL</div>
+        <div>
+          <span class="section-tag" style="margin-bottom:10px;">Project Creator</span>
+          <h2 style="font-size:1.7rem; margin-bottom:8px;">Karthik L (<span class="mono" style="color:var(--cyan);">@lkarthik159</span>)</h2>
+          <p style="color:var(--muted); max-width:680px;">
+            Creator &amp; Lead Engineer of <strong>Astra Quad</strong>. Built to bridge mechanical hard-stop robotics, embedded flight stacks, and browser-based WebGL digital twins for next-generation subterranean search-and-rescue operations. Released open-source under the MIT License.
+          </p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <a class="btn btn-primary" href="https://github.com/lkarthik159" target="_blank" rel="noopener">GitHub Profile ↗</a>
+          <a class="btn btn-secondary" href="https://github.com/lkarthik159/Tri-Mode-Morphing-Robot" target="_blank" rel="noopener">Star Repository ★</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. Footer -->
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <div class="brand" style="margin-bottom:6px;">
+          <span class="brand-name">ASTRA <span style="color: var(--cyan);">QUAD</span></span>
+        </div>
+        <p style="font-size:0.84rem; color:var(--muted);">© 2024–2026 Karthik L · Licensed under the MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#hero">Top</a>
+        <a href="#features">Modes</a>
+        <a href="#hardware">Hardware</a>
+        <a href="#simulation">3D Simulation</a>
+        <a href="https://lkarthik159.github.io/Tri-Mode-Morphing-Robot-3D-Simulation-/" target="_blank" rel="noopener">Live Demo ↗</a>
+        <a href="https://github.com/lkarthik159/Tri-Mode-Morphing-Robot" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Navbar scroll state & mobile drawer
+    const navbar = document.getElementById('navbar');
+    const navToggle = document.getElementById('navToggle');
+    const mobileMenu = document.getElementById('mobileMenu');
+    window.addEventListener('scroll', () => navbar.classList.toggle('scrolled', window.scrollY > 24));
+    navToggle.addEventListener('click', () => mobileMenu.classList.toggle('open'));
+    mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileMenu.classList.remove('open')));
+
+    // Hero Animated Particle Network
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      const count = Math.min(64, Math.floor(canvas.width / 22));
+      particles = Array.from({ length: count }, (_, i) => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        r: Math.random() * 2 + 1,
+        color: i % 5 === 0 ? '#f59e0b' : '#38bdf8'
+      }));
+    }
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = 0.7;
+        ctx.fill();
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dist = Math.hypot(p.x - q.x, p.y - q.y);
+          if (dist < 130) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = 'rgba(56, 189, 248, ' + (0.16 * (1 - dist / 130)) + ')';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    animateParticles();
+
+    // Morphing Transformation Sequence Stepper
+    const stepCards = Array.from(document.querySelectorAll('.step-card'));
+    const morphStatus = document.getElementById('morphStatus');
+    const morphFill = document.getElementById('morphFill');
+    const toggleMorphBtn = document.getElementById('toggleMorphAuto');
+    let currentStep = 0;
+    let autoMorph = true;
+
+    function selectStep(idx) {
+      currentStep = idx;
+      stepCards.forEach((c, i) => c.classList.toggle('active', i === idx));
+      const active = stepCards[idx];
+      morphStatus.textContent = active.dataset.label;
+      morphFill.style.width = active.dataset.progress;
+    }
+    stepCards.forEach((card, idx) => card.addEventListener('click', () => {
+      autoMorph = false;
+      toggleMorphBtn.textContent = 'Resume Sequence';
+      selectStep(idx);
+    }));
+    toggleMorphBtn.addEventListener('click', () => {
+      autoMorph = !autoMorph;
+      toggleMorphBtn.textContent = autoMorph ? 'Pause Sequence' : 'Resume Sequence';
+    });
+    setInterval(() => {
+      if (autoMorph) selectStep((currentStep + 1) % stepCards.length);
+    }, 2800);
+
+    // Hardware Category Filters
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const hwCards = document.querySelectorAll('.hw-card');
+    filterBtns.forEach(btn => btn.addEventListener('click', () => {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const filter = btn.dataset.filter;
+      hwCards.forEach(card => {
+        card.classList.toggle('hidden', filter !== 'all' && card.dataset.cat !== filter);
+      });
+    }));
+
+    // Scroll Reveal Observer
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>

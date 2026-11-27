@@ -3,3 +3,9 @@ Thumbs.db
 .vscode/
 node_modules/
 *.log
+
+__pycache__/
+*.pyc
+.env
+venv/
+*.egg-info/
